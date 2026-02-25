@@ -30,6 +30,7 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
     val items by viewModel.activeItems.collectAsState()
     val nodes by viewModel.discoveredNodes.collectAsState()
     val boundPort by viewModel.boundPort.collectAsState()
+    val isNetworkAvailable by viewModel.isNetworkAvailable.collectAsState()
     val context = LocalContext.current
 
     var showAddDialog by remember { mutableStateOf(false) }
@@ -60,13 +61,16 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                            text = "本设备在局域网上的服务端口：${boundPort ?: "未启动"}",
-                            style = MaterialTheme.typography.bodyMedium
+                            text = if (isNetworkAvailable) "🟢 Wi-Fi 已连接" else "🔴 Wi-Fi 已断开",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color =
+                                    if (isNetworkAvailable) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.error
                     )
                     Text(
-                            text = "当前发现并连接的好友节点数量：${nodes.size}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold
+                            text = "服务端口：${boundPort ?: "未启动"} ｜ 在线节点：${nodes.size}",
+                            style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }

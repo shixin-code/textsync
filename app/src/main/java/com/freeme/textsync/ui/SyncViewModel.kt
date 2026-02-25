@@ -1,17 +1,20 @@
 package com.freeme.textsync.ui
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freeme.textsync.data.local.entity.SyncItem
 import com.freeme.textsync.network.DiscoveredNode
 import com.freeme.textsync.network.KtorSyncClient
 import com.freeme.textsync.network.KtorSyncServer
+import com.freeme.textsync.network.NetworkConnectivityObserver
 import com.freeme.textsync.network.NsdDiscoveryManager
 import com.freeme.textsync.repository.SyncRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -22,7 +25,8 @@ constructor(
         private val syncRepository: SyncRepository,
         private val nsdDiscoveryManager: NsdDiscoveryManager,
         private val ktorSyncServer: KtorSyncServer,
-        private val ktorSyncClient: KtorSyncClient
+        private val ktorSyncClient: KtorSyncClient,
+        private val connectivityObserver: NetworkConnectivityObserver
 ) : ViewModel() {
 
     // 暴露核心状态流至 Compose UI
@@ -37,16 +41,59 @@ constructor(
 
     val boundPort: StateFlow<Int?> = ktorSyncServer.boundPort
 
+    val isNetworkAvailable: StateFlow<Boolean> = connectivityObserver.isConnected
+
     init {
-        // App 启动时，开启同步端
+        startAllServices()
+        observeNetworkChanges()
+    }
+
+    /** 启动全部网络相关服务。 */
+    private fun startAllServices() {
+        connectivityObserver.startObserving()
         ktorSyncServer.startServer()
-        // App 启动时，开启服务发现
         nsdDiscoveryManager.startDiscovery()
-        // 开启监听推送机制
         ktorSyncClient.startListening()
     }
 
-    // 新增记录
+    /**
+     * 监听网络连接状态变化：
+     * - WiFi 断开时：停止 NSD 发现与注册，避免无意义的网络 IO
+     * - WiFi 恢复时：自动重启 Server + NSD，使得设备在短暂离线后能被重新发现
+     */
+    private fun observeNetworkChanges() {
+        viewModelScope.launch {
+            var wasConnected = connectivityObserver.isConnected.value
+
+            connectivityObserver.isConnected.collectLatest { isConnected ->
+                if (isConnected && !wasConnected) {
+                    // 网络恢复 → 重启服务
+                    Log.d("SyncViewModel", "Wi-Fi 已恢复，正在重启同步服务...")
+                    restartSyncServices()
+                } else if (!isConnected && wasConnected) {
+                    // 网络断开 → 清理旧节点避免推送至失效地址
+                    Log.w("SyncViewModel", "Wi-Fi 已断开，暂停发现服务...")
+                    nsdDiscoveryManager.stopDiscovery()
+                    nsdDiscoveryManager.stopRegistration()
+                }
+                wasConnected = isConnected
+            }
+        }
+    }
+
+    /** 重启同步服务（用于网络恢复后的自动恢复）。 */
+    private fun restartSyncServices() {
+        // 先停旧的
+        ktorSyncServer.stopServer()
+        nsdDiscoveryManager.stopDiscovery()
+
+        // 再起新的
+        ktorSyncServer.startServer()
+        nsdDiscoveryManager.startDiscovery()
+    }
+
+    // ========== UI 操作入口 ==========
+
     fun addItem(content: String) {
         if (content.isBlank()) return
         viewModelScope.launch {
@@ -55,7 +102,6 @@ constructor(
         }
     }
 
-    // 修改记录
     fun updateItem(id: String, newContent: String) {
         if (newContent.isBlank()) return
         viewModelScope.launch {
@@ -64,15 +110,15 @@ constructor(
         }
     }
 
-    // 软删除记录
     fun deleteItem(id: String) {
         viewModelScope.launch { syncRepository.deleteItemLocal(id) }
     }
 
     override fun onCleared() {
         super.onCleared()
-        // 生命周期销毁时关停所有连接释放资源
+        connectivityObserver.stopObserving()
         ktorSyncServer.stopServer()
         nsdDiscoveryManager.stopDiscovery()
+        nsdDiscoveryManager.stopRegistration()
     }
 }

@@ -15,6 +15,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -39,6 +40,11 @@ constructor(
                 }
             }
 
+    companion object {
+        private const val MAX_RETRY = 3
+        private const val RETRY_DELAY_MS = 2000L
+    }
+
     fun startListening() {
         // 监听本地发出的 UI 最新变化并触发局域网广播
         CoroutineScope(Dispatchers.IO).launch {
@@ -54,19 +60,32 @@ constructor(
         }
 
         nodes.forEach { node ->
-            // 对每个设备发起异步的推流请求
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    val url = "http://${node.ip}:${node.port}/sync/item"
-                    Log.d("KtorSyncClient", "Pushing update to Node [${node.name}] at $url")
-                    client.post(url) {
-                        contentType(ContentType.Application.Json)
-                        setBody(item)
-                    }
-                } catch (e: Exception) {
-                    Log.e("KtorSyncClient", "Failed to push update to Node [${node.name}]", e)
+            // 对每个设备发起异步的推流请求（带重试）
+            CoroutineScope(Dispatchers.IO).launch { pushWithRetry(node, item) }
+        }
+    }
+
+    /** 带有指数退避重试的推送逻辑。 当网络抖动导致某次推送失败时，最多重试 [MAX_RETRY] 次。 */
+    private suspend fun pushWithRetry(node: DiscoveredNode, item: SyncItem) {
+        var attempt = 0
+        while (attempt < MAX_RETRY) {
+            try {
+                val url = "http://${node.ip}:${node.port}/sync/item"
+                Log.d("KtorSyncClient", "推送 [${node.name}] attempt=${attempt + 1}, url=$url")
+                client.post(url) {
+                    contentType(ContentType.Application.Json)
+                    setBody(item)
+                }
+                // 推送成功则终止重试
+                return
+            } catch (e: Exception) {
+                attempt++
+                Log.w("KtorSyncClient", "推送至 [${node.name}] 失败 (attempt $attempt/$MAX_RETRY)", e)
+                if (attempt < MAX_RETRY) {
+                    delay(RETRY_DELAY_MS * attempt) // 简单的线性退避
                 }
             }
         }
+        Log.e("KtorSyncClient", "推送至 [${node.name}] 达到最大重试次数，放弃本次推送")
     }
 }
