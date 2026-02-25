@@ -37,7 +37,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MobileSyncScreen(viewModel: SyncViewModel) {
+fun MobileSyncScreen(viewModel: SyncViewModel, onNavigateToDeviceManager: () -> Unit = {}) {
     val items by viewModel.activeItems.collectAsState()
     val nodes by viewModel.discoveredNodes.collectAsState()
     val boundPort by viewModel.boundPort.collectAsState()
@@ -124,6 +124,15 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
                                                 AppCompatDelegate.setApplicationLocales(
                                                         LocaleListCompat.forLanguageTags(newLocale)
                                                 )
+                                                showMenu = false
+                                            }
+                                    )
+                                    DropdownMenuItem(
+                                            text = {
+                                                Text(stringResource(R.string.menu_device_manager))
+                                            },
+                                            onClick = {
+                                                onNavigateToDeviceManager()
                                                 showMenu = false
                                             }
                                     )

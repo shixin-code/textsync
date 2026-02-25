@@ -38,4 +38,13 @@
     <string name="lang_english">English</string>
     <string name="toast_broadcast_done">Online broadcast sent</string>
     <string name="toast_sync_all_done">All items synced</string>
+    <string name="menu_device_manager">Device Manager</string>
+
+    <!-- Device Manager Screen -->
+    <string name="title_device_manager">Device Manager</string>
+    <string name="tab_whitelist">Authorized</string>
+    <string name="tab_blocklist">Blocked</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="action_unblock">Unblock</string>
+    <string name="empty_device_list">No devices</string>
 </resources>

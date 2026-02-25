@@ -38,4 +38,13 @@
     <string name="lang_english">English</string>
     <string name="toast_broadcast_done">已发送上线广播</string>
     <string name="toast_sync_all_done">已同步所有内容</string>
+    <string name="menu_device_manager">设备管理</string>
+
+    <!-- Device Manager Screen -->
+    <string name="title_device_manager">设备管理</string>
+    <string name="tab_whitelist">已授权设备</string>
+    <string name="tab_blocklist">已拉黑设备</string>
+    <string name="action_disconnect">断开连接</string>
+    <string name="action_unblock">解除拉黑</string>
+    <string name="empty_device_list">暂无设备</string>
 </resources>
