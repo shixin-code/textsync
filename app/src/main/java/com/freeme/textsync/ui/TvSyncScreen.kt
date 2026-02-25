@@ -1,4 +1,4 @@
-package com.example.textsync.ui
+package com.freeme.textsync.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.foundation.lazy.list.TvLazyColumn
 import androidx.tv.foundation.lazy.list.items
 import androidx.tv.material3.*
-import com.example.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.data.local.entity.SyncItem
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

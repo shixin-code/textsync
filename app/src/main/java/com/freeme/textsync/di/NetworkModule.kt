@@ -1,4 +1,4 @@
-package com.example.textsync.di
+package com.freeme.textsync.di
 
 import dagger.Module
 import dagger.hilt.InstallIn

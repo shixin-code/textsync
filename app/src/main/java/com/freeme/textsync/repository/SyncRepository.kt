@@ -1,7 +1,7 @@
-package com.example.textsync.repository
+package com.freeme.textsync.repository
 
-import com.example.textsync.data.local.dao.SyncDao
-import com.example.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.data.local.dao.SyncDao
+import com.freeme.textsync.data.local.entity.SyncItem
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow

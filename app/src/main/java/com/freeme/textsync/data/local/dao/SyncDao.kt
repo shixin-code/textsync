@@ -1,10 +1,10 @@
-package com.example.textsync.data.local.dao
+package com.freeme.textsync.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import com.example.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.data.local.entity.SyncItem
 import kotlinx.coroutines.flow.Flow
 
 @Dao

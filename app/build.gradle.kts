@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.textsync"
+    namespace = "com.freeme.textsync"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.textsync"
+        applicationId = "com.freeme.textsync"
         minSdk = 24
         targetSdk = 34
         versionCode = 1

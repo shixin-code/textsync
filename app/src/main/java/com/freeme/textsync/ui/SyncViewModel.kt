@@ -1,13 +1,13 @@
-package com.example.textsync.ui
+package com.freeme.textsync.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.textsync.data.local.entity.SyncItem
-import com.example.textsync.network.DiscoveredNode
-import com.example.textsync.network.KtorSyncClient
-import com.example.textsync.network.KtorSyncServer
-import com.example.textsync.network.NsdDiscoveryManager
-import com.example.textsync.repository.SyncRepository
+import com.freeme.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.network.DiscoveredNode
+import com.freeme.textsync.network.KtorSyncClient
+import com.freeme.textsync.network.KtorSyncServer
+import com.freeme.textsync.network.NsdDiscoveryManager
+import com.freeme.textsync.repository.SyncRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted

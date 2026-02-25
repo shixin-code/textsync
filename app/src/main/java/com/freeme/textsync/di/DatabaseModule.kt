@@ -1,9 +1,9 @@
-package com.example.textsync.di
+package com.freeme.textsync.di
 
 import android.content.Context
 import androidx.room.Room
-import com.example.textsync.data.local.AppDatabase
-import com.example.textsync.data.local.dao.SyncDao
+import com.freeme.textsync.data.local.AppDatabase
+import com.freeme.textsync.data.local.dao.SyncDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn

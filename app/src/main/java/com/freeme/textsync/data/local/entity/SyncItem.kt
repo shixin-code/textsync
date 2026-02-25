@@ -1,4 +1,4 @@
-package com.example.textsync.data.local.entity
+package com.freeme.textsync.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey

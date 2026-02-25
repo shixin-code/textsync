@@ -1,4 +1,4 @@
-package com.example.textsync.network
+package com.freeme.textsync.network
 
 import android.content.Context
 import android.net.nsd.NsdManager

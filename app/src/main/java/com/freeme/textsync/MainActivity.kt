@@ -1,4 +1,4 @@
-package com.example.textsync
+package com.freeme.textsync
 
 import android.app.UiModeManager
 import android.content.res.Configuration
@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import com.example.textsync.ui.MobileSyncScreen
-import com.example.textsync.ui.SyncViewModel
-import com.example.textsync.ui.TvSyncScreen
+import com.freeme.textsync.ui.MobileSyncScreen
+import com.freeme.textsync.ui.SyncViewModel
+import com.freeme.textsync.ui.TvSyncScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint

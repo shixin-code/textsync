@@ -1,9 +1,9 @@
-package com.example.textsync.data.local
+package com.freeme.textsync.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
-import com.example.textsync.data.local.dao.SyncDao
-import com.example.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.data.local.dao.SyncDao
+import com.freeme.textsync.data.local.entity.SyncItem
 
 @Database(entities = [SyncItem::class], version = 1, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {

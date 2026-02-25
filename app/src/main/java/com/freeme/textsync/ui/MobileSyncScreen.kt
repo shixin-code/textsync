@@ -1,4 +1,4 @@
-package com.example.textsync.ui
+package com.freeme.textsync.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.data.local.entity.SyncItem
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

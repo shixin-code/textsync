@@ -1,4 +1,4 @@
-package com.example.textsync
+package com.freeme.textsync
 
 import android.app.Application
 import dagger.hilt.android.HiltAndroidApp

@@ -1,8 +1,8 @@
-package com.example.textsync.network
+package com.freeme.textsync.network
 
 import android.util.Log
-import com.example.textsync.data.local.entity.SyncItem
-import com.example.textsync.repository.SyncRepository
+import com.freeme.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.repository.SyncRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
