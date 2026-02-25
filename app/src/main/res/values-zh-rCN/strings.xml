@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">云同步剪贴板</string>
+    <string name="ok">确定</string>
+    <string name="cancel">取消</string>
+    <string name="not_started">未启动</string>
+
+    <!-- Mobile Screen -->
+    <string name="app_name_mobile">云剪贴板 (手机端)</string>
+    <string name="wifi_connected">🟢 Wi-Fi 已连接</string>
+    <string name="wifi_disconnected">🔴 Wi-Fi 已断开</string>
+    <string name="service_info_format">服务端口：%1$s ｜ 在线节点：%2$d</string>
+    <string name="no_data">暂无同步数据</string>
+    <string name="last_sync_format">最后同步时间: %s</string>
+    <string name="dialog_add_title">新建同步文本</string>
+    <string name="dialog_edit_title">修改同步文本</string>
+    <string name="toast_copied">已复制到剪贴板</string>
+    <string name="action_sync">同步</string>
+    <string name="action_delete">删除</string>
+    <string name="action_edit">编辑</string>
+    <string name="add_text_desc">新增文本</string>
+
+    <!-- TV Screen -->
+    <string name="app_name_tv">TextSync (TV 接收端)</string>
+    <string name="btn_add">新建文本</string>
+    <string name="tv_service_format">在线节点: %1$d | 监听端口: %2$s</string>
+    <string name="tv_empty_hint">等待手机推送或按上键新建数据...</string>
+    <string name="tv_menu_title">选择操作</string>
+    <string name="tv_action_copy">复制此文本</string>
+    <string name="tv_toast_copied">已复制</string>
+    <string name="tv_unassigned">未分配</string>
+</resources>

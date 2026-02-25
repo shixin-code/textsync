@@ -22,9 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.freeme.textsync.R
 import com.freeme.textsync.data.local.entity.SyncItem
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -47,7 +49,7 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
                 TopAppBar(
                         title = {
                             Column {
-                                Text("云剪贴板 (手机端)")
+                                Text(stringResource(R.string.app_name_mobile))
                                 Text(
                                         text = "v${com.freeme.textsync.BuildConfig.VERSION_NAME}",
                                         style = MaterialTheme.typography.labelSmall
@@ -63,7 +65,10 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
             },
             floatingActionButton = {
                 FloatingActionButton(onClick = { showAddDialog = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add Text")
+                    Icon(
+                            Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.add_text_desc)
+                    )
                 }
             }
     ) { paddingValues ->
@@ -75,7 +80,9 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                            text = if (isNetworkAvailable) "🟢 Wi-Fi 已连接" else "🔴 Wi-Fi 已断开",
+                            text =
+                                    if (isNetworkAvailable) stringResource(R.string.wifi_connected)
+                                    else stringResource(R.string.wifi_disconnected),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
                             color =
@@ -83,7 +90,12 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
                                     else MaterialTheme.colorScheme.error
                     )
                     Text(
-                            text = "服务端口：${boundPort ?: "未启动"} ｜ 在线节点：${nodes.size}",
+                            text =
+                                    stringResource(
+                                            R.string.service_info_format,
+                                            boundPort ?: stringResource(R.string.not_started),
+                                            nodes.size
+                                    ),
                             style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -92,7 +104,10 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
             // 同步项目流
             if (items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("暂无同步数据", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                            stringResource(R.string.no_data),
+                            style = MaterialTheme.typography.bodyLarge
+                    )
                 }
             } else {
                 LazyColumn(
@@ -116,7 +131,7 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
 
     if (showAddDialog) {
         InputDialog(
-                title = "新建同步文本",
+                title = stringResource(R.string.dialog_add_title),
                 initialText = "",
                 onConfirm = { text ->
                     viewModel.addItem(text)
@@ -128,7 +143,7 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
 
     editItem?.let { item ->
         InputDialog(
-                title = "修改同步文本",
+                title = stringResource(R.string.dialog_edit_title),
                 initialText = item.content,
                 onConfirm = { text ->
                     viewModel.updateItem(item.id, text)
@@ -172,7 +187,7 @@ fun SyncCard(
             ) {
                 Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "同步",
+                        contentDescription = stringResource(R.string.action_sync),
                         tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -186,7 +201,7 @@ fun SyncCard(
             ) {
                 Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "删除",
+                        contentDescription = stringResource(R.string.action_delete),
                         tint = MaterialTheme.colorScheme.error
                 )
             }
@@ -231,12 +246,19 @@ fun SyncCard(
                             modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = { onEdit(item) }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Edit")
+                        Icon(
+                                Icons.Filled.Edit,
+                                contentDescription = stringResource(R.string.action_edit)
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                        text = "最后同步时间: ${formatTimestamp(item.updatedAt)}",
+                        text =
+                                stringResource(
+                                        R.string.last_sync_format,
+                                        formatTimestamp(item.updatedAt)
+                                ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -265,8 +287,12 @@ fun InputDialog(
                         minLines = 3
                 )
             },
-            confirmButton = { TextButton(onClick = { onConfirm(text) }) { Text("确定") } },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+            confirmButton = {
+                TextButton(onClick = { onConfirm(text) }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
     )
 }
 
@@ -274,7 +300,7 @@ private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val clip = ClipData.newPlainText("TextSync", text)
     clipboard.setPrimaryClip(clip)
-    Toast.makeText(context, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.toast_copied), Toast.LENGTH_SHORT).show()
 }
 
 private fun formatTimestamp(timestamp: Long): String {

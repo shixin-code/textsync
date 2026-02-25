@@ -1,3 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TextSync</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="not_started">Not Started</string>
+
+    <!-- Mobile Screen -->
+    <string name="app_name_mobile">TextSync (Mobile)</string>
+    <string name="wifi_connected">🟢 Wi-Fi Connected</string>
+    <string name="wifi_disconnected">🔴 Wi-Fi Disconnected</string>
+    <string name="service_info_format">Port: %1$s | Nodes: %2$d</string>
+    <string name="no_data">No sync data</string>
+    <string name="last_sync_format">Last Sync: %s</string>
+    <string name="dialog_add_title">New Sync Item</string>
+    <string name="dialog_edit_title">Edit Sync Item</string>
+    <string name="toast_copied">Copied to clipboard</string>
+    <string name="action_sync">Sync</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="add_text_desc">Add Text</string>
+
+    <!-- TV Screen -->
+    <string name="app_name_tv">TextSync (TV Receiver)</string>
+    <string name="btn_add">New</string>
+    <string name="tv_service_format">Nodes: %1$d | Port: %2$s</string>
+    <string name="tv_empty_hint">Waiting for push or press Up to add...</string>
+    <string name="tv_menu_title">Select Action</string>
+    <string name="tv_action_copy">Copy Content</string>
+    <string name="tv_toast_copied">Copied</string>
+    <string name="tv_unassigned">Unassigned</string>
 </resources>

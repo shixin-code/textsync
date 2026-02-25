@@ -9,11 +9,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.foundation.lazy.list.TvLazyColumn
 import androidx.tv.foundation.lazy.list.items
 import androidx.tv.material3.*
+import com.freeme.textsync.R
 import com.freeme.textsync.data.local.entity.SyncItem
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -41,7 +43,7 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
             ) {
                 Column {
                     Text(
-                            text = "TextSync (TV 接收端)",
+                            text = stringResource(R.string.app_name_tv),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground
                     )
@@ -52,14 +54,21 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
                     )
                 }
 
-                Button(onClick = { showAddDialog = true }) { Text("新建文本") }
+                Button(onClick = { showAddDialog = true }) {
+                    Text(stringResource(R.string.btn_add))
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // State Info
             Text(
-                    text = "在线节点: ${nodes.size} | 监听端口: ${boundPort ?: "未分配"}",
+                    text =
+                            stringResource(
+                                    R.string.tv_service_format,
+                                    nodes.size,
+                                    boundPort ?: stringResource(R.string.tv_unassigned)
+                            ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -69,7 +78,10 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
             // Content List
             if (items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("等待手机推送或按上键新建数据...", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                            stringResource(R.string.tv_empty_hint),
+                            style = MaterialTheme.typography.bodyLarge
+                    )
                 }
             } else {
                 TvLazyColumn(
@@ -107,7 +119,7 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
     // 复用已建立好的基础输入弹窗
     if (showAddDialog) {
         InputDialog(
-                title = "新建文本",
+                title = stringResource(R.string.btn_add),
                 initialText = "",
                 onConfirm = { text ->
                     viewModel.addItem(text)
@@ -119,7 +131,7 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
 
     editItem?.let { item ->
         InputDialog(
-                title = "编辑文本",
+                title = stringResource(R.string.action_edit),
                 initialText = item.content,
                 onConfirm = { text ->
                     viewModel.updateItem(item.id, text)
@@ -167,14 +179,14 @@ fun TvActionMenu(
     */
     androidx.compose.material3.AlertDialog(
             onDismissRequest = onDismiss,
-            title = { androidx.compose.material3.Text("选择操作") },
+            title = { androidx.compose.material3.Text(stringResource(R.string.tv_menu_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onCopy(item.content) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("复制此文本")
+                        Text(stringResource(R.string.tv_action_copy))
                     }
                     Button(onClick = { onEdit() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("编辑")
+                        Text(stringResource(R.string.action_edit))
                     }
                     Button(
                             onClick = { onDelete() },
@@ -183,12 +195,17 @@ fun TvActionMenu(
                                     ButtonDefaults.colors(
                                             containerColor = MaterialTheme.colorScheme.error
                                     )
-                    ) { Text("删除", color = MaterialTheme.colorScheme.onError) }
+                    ) {
+                        Text(
+                                stringResource(R.string.action_delete),
+                                color = MaterialTheme.colorScheme.onError
+                        )
+                    }
                 }
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = onDismiss) {
-                    androidx.compose.material3.Text("取消")
+                    androidx.compose.material3.Text(stringResource(R.string.cancel))
                 }
             }
     )
@@ -198,7 +215,7 @@ private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val clip = ClipData.newPlainText("TextSync TV", text)
     clipboard.setPrimaryClip(clip)
-    Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.tv_toast_copied), Toast.LENGTH_SHORT).show()
 }
 
 private fun formatTimestamp(timestamp: Long): String {
