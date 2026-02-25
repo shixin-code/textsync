@@ -2,7 +2,9 @@ package com.freeme.textsync.network
 
 import android.util.Log
 import com.freeme.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.network.model.DeviceInfo
 import com.freeme.textsync.repository.SyncRepository
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.call
 import io.ktor.server.application.install
@@ -10,8 +12,10 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.header
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
+import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import javax.inject.Inject
@@ -21,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -54,15 +59,135 @@ constructor(
                             }
 
                             routing {
-                                post("/sync/item") {
+                                post("/api/request_connect") {
                                     try {
+                                        val request = call.receive<DeviceInfo>()
+                                        val deviceId = request.deviceId
+
+                                        // 检查是否在黑名单
+                                        val blocked =
+                                                syncRepository.blockedDevices.firstOrNull()?.any {
+                                                    it.deviceId == deviceId
+                                                } == true
+                                        if (blocked) {
+                                            call.respond(
+                                                    HttpStatusCode.Forbidden,
+                                                    mapOf("status" to "blocked")
+                                            )
+                                            return@post
+                                        }
+
+                                        // 检查是否已授权
+                                        val authorized =
+                                                syncRepository.authorizedDevices.firstOrNull()
+                                                        ?.any { it.deviceId == deviceId } == true
+                                        if (authorized) {
+                                            call.respond(
+                                                    HttpStatusCode.OK,
+                                                    mapOf("status" to "already_authorized")
+                                            )
+                                            return@post
+                                        }
+
+                                        // 如果没有在待确认列表中，则加入
+                                        if (!syncRepository.hasPendingRequest(deviceId)) {
+                                            syncRepository.addPendingRequest(request)
+                                        }
+
+                                        call.respond(
+                                                HttpStatusCode.Accepted,
+                                                mapOf("status" to "pending")
+                                        )
+                                    } catch (e: Exception) {
+                                        Log.e(
+                                                "KtorSyncServer",
+                                                "Route /api/request_connect error",
+                                                e
+                                        )
+                                        call.respond(
+                                                HttpStatusCode.BadRequest,
+                                                mapOf("status" to "error", "message" to e.message)
+                                        )
+                                    }
+                                }
+
+                                get("/api/check_status/{deviceId}") {
+                                    try {
+                                        val deviceId =
+                                                call.parameters["deviceId"]
+                                                        ?: return@get call.respond(
+                                                                HttpStatusCode.BadRequest
+                                                        )
+
+                                        val blocked =
+                                                syncRepository.blockedDevices.firstOrNull()?.any {
+                                                    it.deviceId == deviceId
+                                                } == true
+                                        if (blocked) {
+                                            call.respond(
+                                                    HttpStatusCode.Forbidden,
+                                                    mapOf("status" to "blocked")
+                                            )
+                                            return@get
+                                        }
+
+                                        val authDevice =
+                                                syncRepository.authorizedDevices.firstOrNull()
+                                                        ?.find { it.deviceId == deviceId }
+                                        if (authDevice != null && authDevice.token != null) {
+                                            call.respond(
+                                                    HttpStatusCode.OK,
+                                                    mapOf("token" to authDevice.token)
+                                            )
+                                            return@get
+                                        }
+
+                                        if (syncRepository.hasPendingRequest(deviceId)) {
+                                            call.respond(
+                                                    HttpStatusCode.Accepted,
+                                                    mapOf("status" to "waiting")
+                                            )
+                                            return@get
+                                        }
+
+                                        call.respond(
+                                                HttpStatusCode.Forbidden,
+                                                mapOf("status" to "rejected")
+                                        )
+                                    } catch (e: Exception) {
+                                        Log.e("KtorSyncServer", "Route /api/check_status error", e)
+                                        call.respond(
+                                                HttpStatusCode.BadRequest,
+                                                mapOf("status" to "error", "message" to e.message)
+                                        )
+                                    }
+                                }
+
+                                post("/api/sync") {
+                                    try {
+                                        val token =
+                                                call.request
+                                                        .header("Authorization")
+                                                        ?.removePrefix("Bearer ")
+                                        val isAuthorized =
+                                                syncRepository.authorizedDevices.firstOrNull()
+                                                        ?.any { it.token == token } == true
+
+                                        if (!isAuthorized) {
+                                            call.respond(
+                                                    HttpStatusCode.Unauthorized,
+                                                    mapOf("error" to "Unauthorized device")
+                                            )
+                                            return@post
+                                        }
+
                                         val item = call.receive<SyncItem>()
                                         Log.d("KtorSyncServer", "Received sync item: ${item.id}")
                                         // 基于 LWW (Last-Write-Wins) 处理冲突与覆盖
                                         syncRepository.saveOrUpdateItemFromNetwork(item)
                                         call.respond(mapOf("status" to "success"))
                                     } catch (e: Exception) {
-                                        Log.e("KtorSyncServer", "Route /sync/item error", e)
+                                        Log.e("KtorSyncServer", "Route /api/sync error", e)
                                         call.respond(
                                                 mapOf("status" to "error", "message" to e.message)
                                         )
