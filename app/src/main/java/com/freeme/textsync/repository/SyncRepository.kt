@@ -9,7 +9,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 @Singleton
 class SyncRepository
@@ -27,9 +30,9 @@ constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthD
     // 内存中维护的待确认请求队列
     private val _pendingRequestsQueue = mutableMapOf<String, DeviceInfo>()
 
-    // 发射给UI层的待确认设备连接请求流
-    private val _pendingRequestFlow = MutableSharedFlow<DeviceInfo>(extraBufferCapacity = 10)
-    val pendingRequestFlow = _pendingRequestFlow.asSharedFlow()
+    // 发射给UI层的待确认设备连接请求流（StateFlow 以便 UI 在设为 null 后自动关闭弹窗）
+    private val _pendingRequestFlow = MutableStateFlow<DeviceInfo?>(null)
+    val pendingRequestFlow: StateFlow<DeviceInfo?> = _pendingRequestFlow.asStateFlow()
 
     // 设备认证状态流
     val authorizedDevices: Flow<List<DeviceAuth>> = deviceAuthDao.getAuthorizedDevices()
@@ -45,11 +48,15 @@ constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthD
 
     fun addPendingRequest(deviceInfo: DeviceInfo) {
         _pendingRequestsQueue[deviceInfo.deviceId] = deviceInfo
-        _pendingRequestFlow.tryEmit(deviceInfo)
+        _pendingRequestFlow.value = deviceInfo
     }
 
     fun removePendingRequest(deviceId: String) {
         _pendingRequestsQueue.remove(deviceId)
+        // 如果当前弹窗对应的就是这个设备，则关闭弹窗
+        if (_pendingRequestFlow.value?.deviceId == deviceId) {
+            _pendingRequestFlow.value = null
+        }
     }
 
     suspend fun getDeviceAuth(deviceId: String): DeviceAuth? {

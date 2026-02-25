@@ -181,6 +181,11 @@ fun MobileSyncScreen(viewModel: SyncViewModel, onNavigateToDeviceManager: () -> 
                                     ),
                             style = MaterialTheme.typography.bodyMedium
                     )
+                    Text(
+                            text = "📱 ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
                 }
             }
 

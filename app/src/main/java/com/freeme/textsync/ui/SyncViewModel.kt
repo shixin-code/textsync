@@ -15,6 +15,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -37,7 +38,15 @@ constructor(
                     emptyList()
             )
 
-    val discoveredNodes: StateFlow<Set<DiscoveredNode>> = nsdDiscoveryManager.discoveredNodes
+    // 只暴露白名单中且在线的节点给 UI
+    val discoveredNodes: StateFlow<Set<DiscoveredNode>> =
+            combine(nsdDiscoveryManager.discoveredNodes, syncRepository.authorizedDevices) {
+                            nodes,
+                            authorized ->
+                        val authorizedIds = authorized.map { it.deviceId }.toSet()
+                        nodes.filter { "${it.ip}:${it.port}" in authorizedIds }.toSet()
+                    }
+                    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     val boundPort: StateFlow<Int?> = ktorSyncServer.boundPort
 
