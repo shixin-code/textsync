@@ -13,16 +13,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.freeme.textsync.R
-import com.freeme.textsync.data.local.entity.DeviceAuth
+import com.freeme.textsync.network.DiscoveredNode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceManagerScreen(viewModel: DeviceManagerViewModel, onNavigateBack: () -> Unit) {
     val authorizedDevices by viewModel.authorizedDevices.collectAsState()
     val blockedDevices by viewModel.blockedDevices.collectAsState()
-    var selectedTabIndex by remember { mutableStateOf(0) }
-    val tabs =
-            listOf(stringResource(R.string.tab_whitelist), stringResource(R.string.tab_blocklist))
+    val discoveredNodes by viewModel.discoveredNodes.collectAsState()
+
+    var showConnectDialog by remember { mutableStateOf<DiscoveredNode?>(null) }
 
     Scaffold(
             topBar = {
@@ -42,65 +42,93 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel, onNavigateBack: () ->
             }
     ) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            TabRow(selectedTabIndex = selectedTabIndex) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                            selected = selectedTabIndex == index,
-                            onClick = { selectedTabIndex = index },
-                            text = { Text(title) }
+            if (discoveredNodes.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                            stringResource(R.string.empty_device_list),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
+            } else {
+                // 已连接设备排在前面
+                val sortedNodes =
+                        discoveredNodes.sortedByDescending { node ->
+                            val isConnected =
+                                    authorizedDevices.any {
+                                        it.deviceId == "${node.ip}:${node.port}" &&
+                                                it.token != null &&
+                                                !it.isBlocked
+                                    }
+                            if (isConnected) 1 else 0
+                        }
 
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (selectedTabIndex == 0) {
-                    DeviceList(
-                            devices = authorizedDevices,
-                            actionText = stringResource(R.string.action_disconnect),
-                            onActionClick = { viewModel.disconnectDevice(it) }
-                    )
-                } else {
-                    DeviceList(
-                            devices = blockedDevices,
-                            actionText = stringResource(R.string.action_unblock),
-                            onActionClick = { viewModel.unblockDevice(it) }
-                    )
+                LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize()
+                ) {
+                    items(sortedNodes, key = { "${it.ip}:${it.port}" }) { node ->
+                        val deviceId = "${node.ip}:${node.port}"
+                        val isBlocked = blockedDevices.any { it.deviceId == deviceId }
+                        val isConnected =
+                                authorizedDevices.any {
+                                    it.deviceId == deviceId && it.token != null && !it.isBlocked
+                                }
+
+                        DeviceCard(
+                                node = node,
+                                isConnected = isConnected,
+                                isBlocked = isBlocked,
+                                onConnectClick = { showConnectDialog = node },
+                                onDisconnectClick = { viewModel.disconnectDevice(deviceId) },
+                                onUnblockClick = { viewModel.unblockDevice(deviceId) }
+                        )
+                    }
                 }
             }
         }
     }
-}
 
-@Composable
-fun DeviceList(devices: List<DeviceAuth>, actionText: String, onActionClick: (DeviceAuth) -> Unit) {
-    if (devices.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                    stringResource(R.string.empty_device_list),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    } else {
-        LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(devices, key = { it.deviceId }) { device ->
-                DeviceCard(
-                        device = device,
-                        actionText = actionText,
-                        onActionClick = { onActionClick(device) }
-                )
-            }
-        }
+    if (showConnectDialog != null) {
+        AlertDialog(
+                onDismissRequest = { showConnectDialog = null },
+                title = { Text("确认连接") },
+                text = { Text("是否向设备 [${showConnectDialog?.name}] 发送连接请求？\n只有互相连接的设备才会同步数据。") },
+                confirmButton = {
+                    TextButton(
+                            onClick = {
+                                viewModel.requestConnection(showConnectDialog!!)
+                                showConnectDialog = null
+                            }
+                    ) { Text("发送请求") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showConnectDialog = null }) { Text("取消") }
+                }
+        )
     }
 }
 
 @Composable
-fun DeviceCard(device: DeviceAuth, actionText: String, onActionClick: () -> Unit) {
+fun DeviceCard(
+        node: DiscoveredNode,
+        isConnected: Boolean,
+        isBlocked: Boolean,
+        onConnectClick: () -> Unit,
+        onDisconnectClick: () -> Unit,
+        onUnblockClick: () -> Unit
+) {
     Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                    Modifier.fillMaxWidth()
+                            .then(
+                                    if (!isConnected && !isBlocked) {
+                                        Modifier.clickable { onConnectClick() }
+                                    } else {
+                                        Modifier
+                                    }
+                            ),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
@@ -110,23 +138,61 @@ fun DeviceCard(device: DeviceAuth, actionText: String, onActionClick: () -> Unit
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                        text = device.deviceName,
+                        text = node.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                 )
                 Text(
-                        text = device.deviceId,
+                        text = "${node.ip}:${node.port}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (isConnected) {
+                    Text(
+                            text = "已连接",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                    )
+                } else if (isBlocked) {
+                    Text(
+                            text = "已拉黑",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                    )
+                } else {
+                    Text(
+                            text = "未连接 (点击连接)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            TextButton(
-                    onClick = onActionClick,
-                    colors =
-                            ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                            )
-            ) { Text(actionText) }
+
+            if (isConnected) {
+                TextButton(
+                        onClick = onDisconnectClick,
+                        colors =
+                                ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                )
+                ) { Text(stringResource(R.string.action_disconnect)) }
+            } else if (isBlocked) {
+                TextButton(
+                        onClick = onUnblockClick,
+                        colors =
+                                ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.primary
+                                )
+                ) { Text(stringResource(R.string.action_unblock)) }
+            } else {
+                TextButton(
+                        onClick = onConnectClick,
+                        colors =
+                                ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.primary
+                                )
+                ) { Text("连接") }
+            }
         }
     }
 }

@@ -127,15 +127,7 @@ fun MobileSyncScreen(viewModel: SyncViewModel, onNavigateToDeviceManager: () -> 
                                                 showMenu = false
                                             }
                                     )
-                                    DropdownMenuItem(
-                                            text = {
-                                                Text(stringResource(R.string.menu_device_manager))
-                                            },
-                                            onClick = {
-                                                onNavigateToDeviceManager()
-                                                showMenu = false
-                                            }
-                                    )
+                                    // 移除设备管理菜单，已移至底部导航栏
                                 }
                             }
                         },

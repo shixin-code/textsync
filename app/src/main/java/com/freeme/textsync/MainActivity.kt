@@ -7,13 +7,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.freeme.textsync.ui.ConnectionAction
 import com.freeme.textsync.ui.DeviceManagerScreen
@@ -38,88 +37,116 @@ class MainActivity : AppCompatActivity() {
         setContent {
             MaterialTheme {
                 val pendingRequest by viewModel.pendingRequests.collectAsState(initial = null)
-                var showDeviceManager by remember { mutableStateOf(false) }
+                var currentTab by remember { mutableStateOf(0) } // 0: Data, 1: Devices
 
-                Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                ) {
-                    if (showDeviceManager) {
-                        DeviceManagerScreen(
-                                viewModel = deviceManagerViewModel,
-                                onNavigateBack = { showDeviceManager = false }
-                        )
-                    } else {
+                Scaffold(
+                        bottomBar = {
+                            if (!isTv) {
+                                NavigationBar {
+                                    NavigationBarItem(
+                                            icon = {
+                                                Icon(
+                                                        imageVector = Icons.Default.List,
+                                                        contentDescription = null
+                                                )
+                                            },
+                                            label = { Text("数据") },
+                                            selected = currentTab == 0,
+                                            onClick = { currentTab = 0 }
+                                    )
+                                    NavigationBarItem(
+                                            icon = {
+                                                Icon(
+                                                        imageVector = Icons.Default.Settings,
+                                                        contentDescription = null
+                                                )
+                                            },
+                                            label = { Text("设备") },
+                                            selected = currentTab == 1,
+                                            onClick = { currentTab = 1 }
+                                    )
+                                }
+                            }
+                        }
+                ) { paddingValues ->
+                    Surface(
+                            modifier = Modifier.fillMaxSize().padding(paddingValues),
+                            color = MaterialTheme.colorScheme.background
+                    ) {
                         if (isTv) {
                             TvSyncScreen(viewModel = viewModel)
                         } else {
-                            MobileSyncScreen(
-                                    viewModel = viewModel,
-                                    onNavigateToDeviceManager = { showDeviceManager = true }
-                            )
+                            if (currentTab == 0) {
+                                MobileSyncScreen(viewModel = viewModel)
+                            } else {
+                                DeviceManagerScreen(
+                                        viewModel = deviceManagerViewModel,
+                                        onNavigateBack = { currentTab = 0 }
+                                )
+                            }
                         }
-                    }
 
-                    // 连接请求弹窗（全局，不受页面切换影响）
-                    pendingRequest?.let { request ->
-                        androidx.compose.material3.AlertDialog(
-                                onDismissRequest = {
-                                    viewModel.handleConnectionRequest(
-                                            request.deviceId,
-                                            request.deviceName,
-                                            ConnectionAction.REJECT
-                                    )
-                                },
-                                title = { androidx.compose.material3.Text("连接请求") },
-                                text = {
-                                    androidx.compose.material3.Text(
-                                            "设备 [${request.deviceName}] 正在请求连接。是否允许？"
-                                    )
-                                },
-                                confirmButton = {
-                                    androidx.compose.material3.TextButton(
-                                            onClick = {
-                                                viewModel.handleConnectionRequest(
-                                                        request.deviceId,
-                                                        request.deviceName,
-                                                        ConnectionAction.ALLOW
-                                                )
-                                            }
-                                    ) {
-                                        androidx.compose.material3.Text(
-                                                "允许",
-                                                color = MaterialTheme.colorScheme.primary
+                        // 连接请求弹窗（全局，不受页面切换影响）
+                        pendingRequest?.let { request ->
+                            androidx.compose.material3.AlertDialog(
+                                    onDismissRequest = {
+                                        viewModel.handleConnectionRequest(
+                                                request.deviceId,
+                                                request.deviceName,
+                                                ConnectionAction.REJECT
                                         )
-                                    }
-                                },
-                                dismissButton = {
-                                    androidx.compose.foundation.layout.Row {
+                                    },
+                                    title = { androidx.compose.material3.Text("连接请求") },
+                                    text = {
+                                        androidx.compose.material3.Text(
+                                                "设备 [${request.deviceName}] 正在请求连接。是否允许？"
+                                        )
+                                    },
+                                    confirmButton = {
                                         androidx.compose.material3.TextButton(
                                                 onClick = {
                                                     viewModel.handleConnectionRequest(
                                                             request.deviceId,
                                                             request.deviceName,
-                                                            ConnectionAction.BLOCK
+                                                            ConnectionAction.ALLOW
                                                     )
                                                 }
                                         ) {
                                             androidx.compose.material3.Text(
-                                                    "拒绝并拉黑",
-                                                    color = MaterialTheme.colorScheme.error
+                                                    "允许",
+                                                    color = MaterialTheme.colorScheme.primary
                                             )
                                         }
-                                        androidx.compose.material3.TextButton(
-                                                onClick = {
-                                                    viewModel.handleConnectionRequest(
-                                                            request.deviceId,
-                                                            request.deviceName,
-                                                            ConnectionAction.REJECT
-                                                    )
-                                                }
-                                        ) { androidx.compose.material3.Text("拒绝") }
+                                    },
+                                    dismissButton = {
+                                        androidx.compose.foundation.layout.Row {
+                                            androidx.compose.material3.TextButton(
+                                                    onClick = {
+                                                        viewModel.handleConnectionRequest(
+                                                                request.deviceId,
+                                                                request.deviceName,
+                                                                ConnectionAction.BLOCK
+                                                        )
+                                                    }
+                                            ) {
+                                                androidx.compose.material3.Text(
+                                                        "拒绝并拉黑",
+                                                        color = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                            androidx.compose.material3.TextButton(
+                                                    onClick = {
+                                                        viewModel.handleConnectionRequest(
+                                                                request.deviceId,
+                                                                request.deviceName,
+                                                                ConnectionAction.REJECT
+                                                        )
+                                                    }
+                                            ) { androidx.compose.material3.Text("拒绝") }
+                                        }
                                     }
-                                }
-                        )
+                            )
+                        }
                     }
                 }
             }

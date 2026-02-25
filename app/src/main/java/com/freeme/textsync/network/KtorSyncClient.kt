@@ -53,30 +53,15 @@ constructor(
     private val requestedDevices = mutableSetOf<String>()
 
     fun startListening() {
-        // 1. 监听发现的设备变化，立即对新设备发起连接请求
-        CoroutineScope(Dispatchers.IO).launch {
-            nsdDiscoveryManager.discoveredNodes.collectLatest { nodes ->
-                nodes.forEach { node ->
-                    val targetDeviceId = "${node.ip}:${node.port}"
-                    if (targetDeviceId !in requestedDevices) {
-                        requestedDevices.add(targetDeviceId)
-                        launch { requestConnectionIfNeeded(node) }
-                    }
-                }
-                // 清理已下线的设备记录
-                val currentIds = nodes.map { "${it.ip}:${it.port}" }.toSet()
-                requestedDevices.removeAll { it !in currentIds }
-            }
-        }
-
-        // 2. 监听本地发出的 UI 最新变化并只推送给白名单设备
+        // 移除自动请求连接的逻辑
+        // 1. 监听本地发出的 UI 最新变化并只推送给白名单设备
         CoroutineScope(Dispatchers.IO).launch {
             syncRepository.localChanges.collectLatest { item -> broadcastToWhitelistedNodes(item) }
         }
     }
 
-    /** 设备发现后立即检查并发起连接请求。 如果已授权则无需操作；如果未授权，则向对方服务器发起 request_connect。 */
-    private suspend fun requestConnectionIfNeeded(node: DiscoveredNode) {
+    /** 手动发起连接请求。由 UI 触发。 */
+    suspend fun requestConnection(node: DiscoveredNode) {
         try {
             val targetDeviceId = "${node.ip}:${node.port}"
             val baseUrl = "http://${node.ip}:${node.port}"
