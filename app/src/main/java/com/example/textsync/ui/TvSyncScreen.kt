@@ -1,0 +1,200 @@
+package com.example.textsync.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.foundation.lazy.list.TvLazyColumn
+import androidx.tv.foundation.lazy.list.items
+import androidx.tv.material3.*
+import com.example.textsync.data.local.entity.SyncItem
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun TvSyncScreen(viewModel: SyncViewModel) {
+    val items by viewModel.activeItems.collectAsState()
+    val nodes by viewModel.discoveredNodes.collectAsState()
+    val boundPort by viewModel.boundPort.collectAsState()
+    val context = LocalContext.current
+
+    var showActionMenuForItem by remember { mutableStateOf<SyncItem?>(null) }
+    var editItem by remember { mutableStateOf<SyncItem?>(null) }
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+            // Header
+            Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                        text = "TextSync (TV 接收端)",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Button(onClick = { showAddDialog = true }) { Text("新建文本") }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // State Info
+            Text(
+                    text = "在线节点: ${nodes.size} | 监听端口: ${boundPort ?: "未分配"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Content List
+            if (items.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("等待手机推送或按上键新建数据...", style = MaterialTheme.typography.bodyLarge)
+                }
+            } else {
+                TvLazyColumn(
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxSize()
+                ) {
+                    items(items, key = { it.id }) { item ->
+                        TvSyncCard(item = item, onClick = { showActionMenuForItem = item })
+                    }
+                }
+            }
+        }
+    }
+
+    showActionMenuForItem?.let { item ->
+        TvActionMenu(
+                item = item,
+                onCopy = {
+                    copyToClipboard(context, it)
+                    showActionMenuForItem = null
+                },
+                onEdit = {
+                    editItem = item
+                    showActionMenuForItem = null
+                },
+                onDelete = {
+                    viewModel.deleteItem(item.id)
+                    showActionMenuForItem = null
+                },
+                onDismiss = { showActionMenuForItem = null }
+        )
+    }
+
+    // 复用已建立好的基础输入弹窗
+    if (showAddDialog) {
+        InputDialog(
+                title = "新建文本",
+                initialText = "",
+                onConfirm = { text ->
+                    viewModel.addItem(text)
+                    showAddDialog = false
+                },
+                onDismiss = { showAddDialog = false }
+        )
+    }
+
+    editItem?.let { item ->
+        InputDialog(
+                title = "编辑文本",
+                initialText = item.content,
+                onConfirm = { text ->
+                    viewModel.updateItem(item.id, text)
+                    editItem = null
+                },
+                onDismiss = { editItem = null }
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun TvSyncCard(item: SyncItem, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                    text = item.content,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                    text = formatTimestamp(item.updatedAt),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+// 模拟电视遥控器的弹出选择菜单
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun TvActionMenu(
+        item: SyncItem,
+        onCopy: (String) -> Unit,
+        onEdit: () -> Unit,
+        onDelete: () -> Unit,
+        onDismiss: () -> Unit
+) {
+    /*
+      在现实 Android TV 中此处理应使用原生 AlertDialog 包裹多个带 Focus 属性的 Button，
+      为了复用演示方便，使用基于 Phone Compose 改造的对话框表示。
+    */
+    androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { androidx.compose.material3.Text("选择操作") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onCopy(item.content) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("复制此文本")
+                    }
+                    Button(onClick = { onEdit() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("编辑")
+                    }
+                    Button(
+                            onClick = { onDelete() },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors =
+                                    ButtonDefaults.colors(
+                                            containerColor = MaterialTheme.colorScheme.error
+                                    )
+                    ) { Text("删除", color = MaterialTheme.colorScheme.onError) }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    androidx.compose.material3.Text("取消")
+                }
+            }
+    )
+}
+
+private fun copyToClipboard(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = ClipData.newPlainText("TextSync TV", text)
+    clipboard.setPrimaryClip(clip)
+    Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+}
+
+private fun formatTimestamp(timestamp: Long): String {
+    val sdf = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault())
+    return sdf.format(Date(timestamp))
+}
