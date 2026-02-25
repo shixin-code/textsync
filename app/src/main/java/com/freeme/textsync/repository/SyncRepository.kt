@@ -13,6 +13,8 @@ class SyncRepository @Inject constructor(private val syncDao: SyncDao) {
     // 监听本地存活的数据，用于界面渲染
     val activeItems: Flow<List<SyncItem>> = syncDao.getAllActiveItems()
 
+    suspend fun getItemById(id: String): SyncItem? = syncDao.getItemById(id)
+
     // 发射给网络层的本地变更流，网络层收到后推送到其他设备
     private val _localChanges = MutableSharedFlow<SyncItem>(extraBufferCapacity = 64)
     val localChanges = _localChanges.asSharedFlow()

@@ -5,19 +5,25 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.freeme.textsync.data.local.entity.SyncItem
 import java.text.SimpleDateFormat
@@ -95,11 +101,12 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(items, key = { it.id }) { item ->
-                        SwipeableSyncCard(
+                        SyncCard(
                                 item = item,
                                 onCopy = { copyToClipboard(context, it) },
                                 onEdit = { editItem = it },
-                                onDelete = { viewModel.deleteItem(it) }
+                                onDelete = { viewModel.deleteItem(it) },
+                                onSync = { viewModel.syncItem(it) }
                         )
                     }
                 }
@@ -132,74 +139,110 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** 左滑露出操作按钮（删除 + 同步），点击按钮才执行操作。 使用 pointerInput 手势检测 + animateIntOffsetAsState 实现平滑偏移。 */
 @Composable
-fun SwipeableSyncCard(
+fun SyncCard(
         item: SyncItem,
         onCopy: (String) -> Unit,
         onEdit: (SyncItem) -> Unit,
-        onDelete: (String) -> Unit
+        onDelete: (String) -> Unit,
+        onSync: (String) -> Unit
 ) {
-    val dismissState =
-            rememberSwipeToDismissBoxState(
-                    confirmValueChange = { dismissValue ->
-                        if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
-                            onDelete(item.id)
-                            true
-                        } else {
-                            false
-                        }
-                    }
+    var isRevealed by remember { mutableStateOf(false) }
+    val revealWidth = 120.dp
+    val offsetX by
+            androidx.compose.animation.core.animateIntAsState(
+                    targetValue = if (isRevealed) -revealWidth.value.toInt() * 3 else 0,
+                    label = "cardOffset"
             )
 
-    SwipeToDismissBox(
-            state = dismissState,
-            enableDismissFromStartToEnd = false,
-            enableDismissFromEndToStart = true,
-            backgroundContent = {
-                val color = MaterialTheme.colorScheme.errorContainer
-                Box(
-                        modifier = Modifier.fillMaxSize().padding(vertical = 4.dp),
-                        contentAlignment = Alignment.CenterEnd
+    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))) {
+        // 底层：操作按钮区域（右侧）
+        Row(
+                modifier = Modifier.matchParentSize(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 同步按钮
+            IconButton(
+                    onClick = {
+                        onSync(item.id)
+                        isRevealed = false
+                    }
+            ) {
+                Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "同步",
+                        tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            // 删除按钮
+            IconButton(
+                    onClick = {
+                        onDelete(item.id)
+                        isRevealed = false
+                    }
+            ) {
+                Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "删除",
+                        tint = MaterialTheme.colorScheme.error
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+
+        // 上层：主卡片内容
+        Card(
+                modifier =
+                        Modifier.fillMaxWidth()
+                                .offset { IntOffset(offsetX, 0) }
+                                .pointerInput(Unit) {
+                                    detectHorizontalDragGestures(
+                                            onDragEnd = { /* 保持当前状态 */},
+                                            onHorizontalDrag = { _, dragAmount ->
+                                                if (dragAmount < -10) {
+                                                    isRevealed = true
+                                                } else if (dragAmount > 10) {
+                                                    isRevealed = false
+                                                }
+                                            }
+                                    )
+                                }
+                                .clickable {
+                                    if (isRevealed) {
+                                        isRevealed = false
+                                    } else {
+                                        onCopy(item.content)
+                                    }
+                                },
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete",
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(end = 16.dp)
+                    Text(
+                            text = item.content,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
                     )
-                }
-            },
-            content = {
-                Card(
-                        modifier = Modifier.fillMaxWidth().clickable { onCopy(item.content) },
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                    text = item.content,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = { onEdit(item) }) {
-                                Icon(Icons.Filled.Edit, contentDescription = "Edit")
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                                text = "最后同步时间: ${formatTimestamp(item.updatedAt)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    IconButton(onClick = { onEdit(item) }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Edit")
                     }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                        text = "最后同步时间: ${formatTimestamp(item.updatedAt)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-    )
+        }
+    }
 }
 
 @Composable

@@ -114,6 +114,19 @@ constructor(
         viewModelScope.launch { syncRepository.deleteItemLocal(id) }
     }
 
+    /** 手动同步单条数据：重新广播到所有发现的节点 */
+    fun syncItem(id: String) {
+        viewModelScope.launch {
+            val item = syncRepository.getItemById(id)
+            if (item != null) {
+                syncRepository.saveOrUpdateItemLocal(
+                        item.copy(updatedAt = System.currentTimeMillis())
+                )
+                Log.d("SyncViewModel", "手动同步: ${item.id}")
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         connectivityObserver.stopObserving()
