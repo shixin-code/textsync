@@ -43,11 +43,47 @@ constructor(
 
     val isNetworkAvailable: StateFlow<Boolean> = connectivityObserver.isConnected
 
+    val pendingRequests = syncRepository.pendingRequestFlow
+
     init {
         startAllServices()
         observeNetworkChanges()
     }
 
+    /** 处理设备的连接请求操作结果 */
+    fun handleConnectionRequest(deviceId: String, deviceName: String, action: ConnectionAction) {
+        viewModelScope.launch {
+            when (action) {
+                ConnectionAction.ALLOW -> {
+                    // 生成一串简单的 token
+                    val token = java.util.UUID.randomUUID().toString()
+                    syncRepository.saveOrUpdateDeviceAuth(
+                            com.freeme.textsync.data.local.entity.DeviceAuth(
+                                    deviceId = deviceId,
+                                    deviceName = deviceName,
+                                    token = token,
+                                    isBlocked = false
+                            )
+                    )
+                }
+                ConnectionAction.REJECT -> {
+                    // 仅移除队列，不做持久化，下一次还会弹窗
+                    syncRepository.removePendingRequest(deviceId)
+                }
+                ConnectionAction.BLOCK -> {
+                    // 加入黑名单
+                    syncRepository.saveOrUpdateDeviceAuth(
+                            com.freeme.textsync.data.local.entity.DeviceAuth(
+                                    deviceId = deviceId,
+                                    deviceName = deviceName,
+                                    token = null,
+                                    isBlocked = true
+                            )
+                    )
+                }
+            }
+        }
+    }
     /** 启动全部网络相关服务。 */
     private fun startAllServices() {
         connectivityObserver.startObserving()

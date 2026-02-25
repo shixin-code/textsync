@@ -9,7 +9,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.freeme.textsync.ui.ConnectionAction
 import com.freeme.textsync.ui.MobileSyncScreen
 import com.freeme.textsync.ui.SyncViewModel
 import com.freeme.textsync.ui.TvSyncScreen
@@ -28,6 +31,8 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             MaterialTheme {
+                val pendingRequest by viewModel.pendingRequests.collectAsState(initial = null)
+
                 Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
@@ -36,6 +41,67 @@ class MainActivity : AppCompatActivity() {
                         TvSyncScreen(viewModel = viewModel)
                     } else {
                         MobileSyncScreen(viewModel = viewModel)
+                    }
+
+                    pendingRequest?.let { request ->
+                        androidx.compose.material3.AlertDialog(
+                                onDismissRequest = {
+                                    viewModel.handleConnectionRequest(
+                                            request.deviceId,
+                                            request.deviceName,
+                                            ConnectionAction.REJECT
+                                    )
+                                },
+                                title = { androidx.compose.material3.Text("连接请求") },
+                                text = {
+                                    androidx.compose.material3.Text(
+                                            "设备 [${request.deviceName}] 正在请求连接。是否允许？"
+                                    )
+                                },
+                                confirmButton = {
+                                    androidx.compose.material3.TextButton(
+                                            onClick = {
+                                                viewModel.handleConnectionRequest(
+                                                        request.deviceId,
+                                                        request.deviceName,
+                                                        ConnectionAction.ALLOW
+                                                )
+                                            }
+                                    ) {
+                                        androidx.compose.material3.Text(
+                                                "允许",
+                                                color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                },
+                                dismissButton = {
+                                    androidx.compose.foundation.layout.Row {
+                                        androidx.compose.material3.TextButton(
+                                                onClick = {
+                                                    viewModel.handleConnectionRequest(
+                                                            request.deviceId,
+                                                            request.deviceName,
+                                                            ConnectionAction.BLOCK
+                                                    )
+                                                }
+                                        ) {
+                                            androidx.compose.material3.Text(
+                                                    "拒绝并拉黑",
+                                                    color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                        androidx.compose.material3.TextButton(
+                                                onClick = {
+                                                    viewModel.handleConnectionRequest(
+                                                            request.deviceId,
+                                                            request.deviceName,
+                                                            ConnectionAction.REJECT
+                                                    )
+                                                }
+                                        ) { androidx.compose.material3.Text("拒绝") }
+                                    }
+                                }
+                        )
                     }
                 }
             }
