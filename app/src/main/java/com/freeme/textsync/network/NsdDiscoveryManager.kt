@@ -19,7 +19,7 @@ data class DiscoveredNode(val ip: String, val port: Int, val name: String)
 class NsdDiscoveryManager @Inject constructor(@ApplicationContext private val context: Context) {
     private val nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val serviceType = "_textsync._tcp."
-    private val serviceName = "TextSync-${Build.MODEL}-${System.currentTimeMillis() % 1000}"
+    private val serviceName = "${Build.MANUFACTURER} ${Build.MODEL}"
 
     private val _discoveredNodes = MutableStateFlow<Set<DiscoveredNode>>(emptySet())
     val discoveredNodes: StateFlow<Set<DiscoveredNode>> = _discoveredNodes.asStateFlow()
@@ -75,9 +75,7 @@ class NsdDiscoveryManager @Inject constructor(@ApplicationContext private val co
                     override fun onServiceFound(service: NsdServiceInfo) {
                         Log.d("NsdManager", "Service discovery success $service")
                         if (service.serviceType == serviceType) {
-                            if (service.serviceName.contains("TextSync") &&
-                                            service.serviceName != serviceName
-                            ) {
+                            if (service.serviceName != serviceName) {
                                 try {
                                     nsdManager.resolveService(service, createResolveListener())
                                 } catch (e: Exception) {
