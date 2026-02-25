@@ -29,4 +29,13 @@
     <string name="tv_action_copy">复制此文本</string>
     <string name="tv_toast_copied">已复制</string>
     <string name="tv_unassigned">未分配</string>
+
+    <!-- App Menu -->
+    <string name="menu_broadcast_online">上线广播</string>
+    <string name="menu_sync_all">同步所有内容</string>
+    <string name="menu_switch_language">语言: %s</string>
+    <string name="lang_chinese">中文</string>
+    <string name="lang_english">English</string>
+    <string name="toast_broadcast_done">已发送上线广播</string>
+    <string name="toast_sync_all_done">已同步所有内容</string>
 </resources>

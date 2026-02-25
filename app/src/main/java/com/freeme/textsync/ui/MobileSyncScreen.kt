@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.os.LocaleListCompat
 import com.freeme.textsync.R
 import com.freeme.textsync.data.local.entity.SyncItem
 import java.text.SimpleDateFormat
@@ -43,6 +46,14 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
 
     var showAddDialog by remember { mutableStateOf(false) }
     var editItem by remember { mutableStateOf<SyncItem?>(null) }
+    var showMenu by remember { mutableStateOf(false) }
+
+    // 判断当前语言是否为中文
+    val currentLocale = AppCompatDelegate.getApplicationLocales().get(0)
+    val isCurrentChinese = currentLocale?.language == "zh"
+    val currentLangName =
+            if (isCurrentChinese) stringResource(R.string.lang_chinese)
+            else stringResource(R.string.lang_english)
 
     Scaffold(
             topBar = {
@@ -54,6 +65,69 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
                                         text = "v${com.freeme.textsync.BuildConfig.VERSION_NAME}",
                                         style = MaterialTheme.typography.labelSmall
                                 )
+                            }
+                        },
+                        actions = {
+                            Box {
+                                IconButton(onClick = { showMenu = true }) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
+                                }
+                                DropdownMenu(
+                                        expanded = showMenu,
+                                        onDismissRequest = { showMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                            text = {
+                                                Text(stringResource(R.string.menu_broadcast_online))
+                                            },
+                                            onClick = {
+                                                viewModel.broadcastOnline()
+                                                Toast.makeText(
+                                                                context,
+                                                                context.getString(
+                                                                        R.string
+                                                                                .toast_broadcast_done
+                                                                ),
+                                                                Toast.LENGTH_SHORT
+                                                        )
+                                                        .show()
+                                                showMenu = false
+                                            }
+                                    )
+                                    DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.menu_sync_all)) },
+                                            onClick = {
+                                                viewModel.syncAllItems()
+                                                Toast.makeText(
+                                                                context,
+                                                                context.getString(
+                                                                        R.string.toast_sync_all_done
+                                                                ),
+                                                                Toast.LENGTH_SHORT
+                                                        )
+                                                        .show()
+                                                showMenu = false
+                                            }
+                                    )
+                                    DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                        stringResource(
+                                                                R.string.menu_switch_language,
+                                                                currentLangName
+                                                        )
+                                                )
+                                            },
+                                            onClick = {
+                                                val newLocale =
+                                                        if (isCurrentChinese) "en" else "zh-CN"
+                                                AppCompatDelegate.setApplicationLocales(
+                                                        LocaleListCompat.forLanguageTags(newLocale)
+                                                )
+                                                showMenu = false
+                                            }
+                                    )
+                                }
                             }
                         },
                         colors =
