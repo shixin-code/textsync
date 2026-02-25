@@ -39,7 +39,15 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
     Scaffold(
             topBar = {
                 TopAppBar(
-                        title = { Text("云剪贴板 (手机端)") },
+                        title = {
+                            Column {
+                                Text("云剪贴板 (手机端)")
+                                Text(
+                                        text = "v${com.freeme.textsync.BuildConfig.VERSION_NAME}",
+                                        style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        },
                         colors =
                                 TopAppBarDefaults.topAppBarColors(
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,

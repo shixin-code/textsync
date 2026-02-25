@@ -39,11 +39,18 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                        text = "TextSync (TV 接收端)",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                )
+                Column {
+                    Text(
+                            text = "TextSync (TV 接收端)",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                            text = "v${com.freeme.textsync.BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 Button(onClick = { showAddDialog = true }) { Text("新建文本") }
             }

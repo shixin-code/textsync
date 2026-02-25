@@ -1,3 +1,7 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,6 +9,8 @@ plugins {
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
 }
+
+val buildTimestamp: String = SimpleDateFormat("yyyyMMddHHmm", Locale.getDefault()).format(Date())
 
 android {
     namespace = "com.freeme.textsync"
@@ -24,6 +30,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "BUILD_TIMESTAMP", "\"$buildTimestamp\"")
+            // debug 版本 versionNameSuffix 会自动追加到 versionName 后面
+            versionNameSuffix = "-debug.$buildTimestamp"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -41,6 +52,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.8"
