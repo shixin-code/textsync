@@ -30,9 +30,14 @@ constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthD
     // 内存中维护的待确认请求队列
     private val _pendingRequestsQueue = mutableMapOf<String, DeviceInfo>()
 
-    // 发射给UI层的待确认设备连接请求流（StateFlow 以便 UI 在设为 null 后自动关闭弹窗）
-    private val _pendingRequestFlow = MutableStateFlow<DeviceInfo?>(null)
-    val pendingRequestFlow: StateFlow<DeviceInfo?> = _pendingRequestFlow.asStateFlow()
+    // 发射给UI层的待确认设备连接请求流（现在包含所有请求）
+    private val _pendingRequestsFlow = MutableStateFlow<Map<String, DeviceInfo>>(emptyMap())
+    val pendingRequestsFlow: StateFlow<Map<String, DeviceInfo>> = _pendingRequestsFlow.asStateFlow()
+
+    // 内存中维护的已发送连接请求集合（A 端的"等待中"状态）
+    private val _sentRequests = mutableSetOf<String>()
+    private val _sentRequestsFlow = MutableStateFlow<Set<String>>(emptySet())
+    val sentRequestsFlow: StateFlow<Set<String>> = _sentRequestsFlow.asStateFlow()
 
     // 设备认证状态流
     val authorizedDevices: Flow<List<DeviceAuth>> = deviceAuthDao.getAuthorizedDevices()
@@ -48,15 +53,22 @@ constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthD
 
     fun addPendingRequest(deviceInfo: DeviceInfo) {
         _pendingRequestsQueue[deviceInfo.deviceId] = deviceInfo
-        _pendingRequestFlow.value = deviceInfo
+        _pendingRequestsFlow.value = HashMap(_pendingRequestsQueue)
     }
 
     fun removePendingRequest(deviceId: String) {
         _pendingRequestsQueue.remove(deviceId)
-        // 如果当前弹窗对应的就是这个设备，则关闭弹窗
-        if (_pendingRequestFlow.value?.deviceId == deviceId) {
-            _pendingRequestFlow.value = null
-        }
+        _pendingRequestsFlow.value = HashMap(_pendingRequestsQueue)
+    }
+
+    fun addSentRequest(deviceId: String) {
+        _sentRequests.add(deviceId)
+        _sentRequestsFlow.value = HashSet(_sentRequests)
+    }
+
+    fun removeSentRequest(deviceId: String) {
+        _sentRequests.remove(deviceId)
+        _sentRequestsFlow.value = HashSet(_sentRequests)
     }
 
     suspend fun getDeviceAuth(deviceId: String): DeviceAuth? {
@@ -66,11 +78,13 @@ constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthD
     suspend fun saveOrUpdateDeviceAuth(deviceAuth: DeviceAuth) {
         deviceAuthDao.insertOrUpdate(deviceAuth)
         removePendingRequest(deviceAuth.deviceId)
+        removeSentRequest(deviceAuth.deviceId)
     }
 
     suspend fun deleteDeviceAuth(deviceId: String) {
         deviceAuthDao.deleteDeviceAuth(deviceId)
         removePendingRequest(deviceId)
+        removeSentRequest(deviceId)
     }
 
     suspend fun updateDeviceBlockStatus(deviceId: String, isBlocked: Boolean) {

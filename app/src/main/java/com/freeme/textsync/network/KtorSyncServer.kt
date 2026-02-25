@@ -111,6 +111,118 @@ constructor(
                                     }
                                 }
 
+                                // 对方接受连接后主动回调此接口，推送 token 给发起方
+                                post("/api/connection_accepted") {
+                                    try {
+                                        val request = call.receive<DeviceInfo>()
+                                        val token = call.request.header("X-Auth-Token")
+                                        if (token.isNullOrBlank()) {
+                                            call.respond(
+                                                    HttpStatusCode.BadRequest,
+                                                    mapOf(
+                                                            "status" to "error",
+                                                            "message" to "missing token"
+                                                    )
+                                            )
+                                            return@post
+                                        }
+
+                                        Log.d(
+                                                "KtorSyncServer",
+                                                "收到对方 [${request.deviceName}] 的连接确认，token=$token"
+                                        )
+                                        syncRepository.saveOrUpdateDeviceAuth(
+                                                com.freeme.textsync.data.local.entity.DeviceAuth(
+                                                        deviceId = request.deviceId,
+                                                        deviceName = request.deviceName,
+                                                        token = token
+                                                )
+                                        )
+                                        call.respond(
+                                                HttpStatusCode.OK,
+                                                mapOf("status" to "accepted")
+                                        )
+                                    } catch (e: Exception) {
+                                        Log.e(
+                                                "KtorSyncServer",
+                                                "Route /api/connection_accepted error",
+                                                e
+                                        )
+                                        call.respond(
+                                                HttpStatusCode.BadRequest,
+                                                mapOf("status" to "error", "message" to e.message)
+                                        )
+                                    }
+                                }
+
+                                // A 取消了发给 B 的连接请求
+                                post("/api/cancel_connect") {
+                                    try {
+                                        val request = call.receive<DeviceInfo>()
+                                        Log.d(
+                                                "KtorSyncServer",
+                                                "设备 [${request.deviceName}] 取消了连接请求"
+                                        )
+                                        syncRepository.removePendingRequest(request.deviceId)
+                                        call.respond(
+                                                HttpStatusCode.OK,
+                                                mapOf("status" to "cancelled")
+                                        )
+                                    } catch (e: Exception) {
+                                        Log.e(
+                                                "KtorSyncServer",
+                                                "Route /api/cancel_connect error",
+                                                e
+                                        )
+                                        call.respond(
+                                                HttpStatusCode.BadRequest,
+                                                mapOf("status" to "error", "message" to e.message)
+                                        )
+                                    }
+                                }
+
+                                // B 拒绝了 A 的连接请求，通知 A 清除等待状态
+                                post("/api/connection_rejected") {
+                                    try {
+                                        val request = call.receive<DeviceInfo>()
+                                        Log.d("KtorSyncServer", "设备 [${request.deviceName}] 拒绝了连接")
+                                        syncRepository.removeSentRequest(request.deviceId)
+                                        call.respond(
+                                                HttpStatusCode.OK,
+                                                mapOf("status" to "rejected")
+                                        )
+                                    } catch (e: Exception) {
+                                        Log.e(
+                                                "KtorSyncServer",
+                                                "Route /api/connection_rejected error",
+                                                e
+                                        )
+                                        call.respond(
+                                                HttpStatusCode.BadRequest,
+                                                mapOf("status" to "error", "message" to e.message)
+                                        )
+                                    }
+                                }
+
+                                // 对方断开连接，本地也需要删除授权
+                                post("/api/disconnect") {
+                                    try {
+                                        val request = call.receive<DeviceInfo>()
+                                        Log.d("KtorSyncServer", "设备 [${request.deviceName}] 断开了连接")
+                                        syncRepository.deleteDeviceAuth(request.deviceId)
+                                        call.respond(
+                                                HttpStatusCode.OK,
+                                                mapOf("status" to "disconnected")
+                                        )
+                                    } catch (e: Exception) {
+                                        Log.e("KtorSyncServer", "Route /api/disconnect error", e)
+                                        call.respond(
+                                                HttpStatusCode.BadRequest,
+                                                mapOf("status" to "error", "message" to e.message)
+                                        )
+                                    }
+                                }
+
                                 get("/api/check_status/{deviceId}") {
                                     try {
                                         val deviceId =

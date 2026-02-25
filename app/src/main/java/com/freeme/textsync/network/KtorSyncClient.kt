@@ -4,10 +4,8 @@ import android.util.Log
 import com.freeme.textsync.data.local.entity.SyncItem
 import com.freeme.textsync.repository.SyncRepository
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -63,7 +61,7 @@ constructor(
     /** 手动发起连接请求。由 UI 触发。 */
     suspend fun requestConnection(node: DiscoveredNode) {
         try {
-            val targetDeviceId = "${node.ip}:${node.port}"
+            val targetDeviceId = node.name
             val baseUrl = "http://${node.ip}:${node.port}"
 
             // 已在白名单中，不需要请求
@@ -79,8 +77,8 @@ constructor(
                 return
             }
 
-            val myDeviceId = android.os.Build.MANUFACTURER + "_" + android.os.Build.MODEL
             val myDeviceName = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+            val myDeviceId = myDeviceName
 
             Log.d("KtorSyncClient", "发现新设备 [${node.name}]，发起连接请求...")
             val authResponse =
@@ -105,33 +103,93 @@ constructor(
                 }
             }
 
-            // 轮询等待确认（202 Accepted = pending）
-            var pollingStatus = 202
-            while (pollingStatus == 202) {
-                delay(2000)
-                val statusResponse = client.get("$baseUrl/api/check_status/$myDeviceId")
-                pollingStatus = statusResponse.status.value
-                if (pollingStatus == 200) {
-                    val responseBody = statusResponse.body<Map<String, String>>()
-                    val token = responseBody["token"]
-                    if (token != null) {
-                        syncRepository.saveOrUpdateDeviceAuth(
-                                com.freeme.textsync.data.local.entity.DeviceAuth(
-                                        targetDeviceId,
-                                        node.name,
-                                        token
-                                )
-                        )
-                        Log.d("KtorSyncClient", "设备 [${node.name}] 授权成功，token 已保存")
-                    }
-                } else if (pollingStatus == 403) {
-                    Log.e("KtorSyncClient", "被对方 [${node.name}] 拒绝或拉黑")
-                    return
-                }
+            // 202 = pending，等待对方通过 /api/connection_accepted 主动回调
+            Log.d("KtorSyncClient", "已向 [${node.name}] 发送连接请求，等待对方确认...")
+            syncRepository.addSentRequest(targetDeviceId)
+        } catch (e: Exception) {
+            Log.e("KtorSyncClient", "与设备 [${node.name}] 连接请求失败", e)
+            e.printStackTrace()
+        }
+    }
+
+    /** 当本设备接受了对方的连接请求后，主动回调对方的服务器告知已授权。 */
+    suspend fun notifyConnectionAccepted(deviceId: String, token: String) {
+        try {
+            val targetNode = findNodeByName(deviceId) ?: return
+            val baseUrl = "http://${targetNode.ip}:${targetNode.port}"
+            val myDeviceName = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+
+            Log.d("KtorSyncClient", "主动通知 [$deviceId] 连接已接受...")
+            client.post("$baseUrl/api/connection_accepted") {
+                contentType(ContentType.Application.Json)
+                header("X-Auth-Token", token)
+                setBody(com.freeme.textsync.network.model.DeviceInfo(myDeviceName, myDeviceName))
+            }
+            Log.d("KtorSyncClient", "已成功通知 [$deviceId] 连接已接受")
+        } catch (e: Exception) {
+            Log.e("KtorSyncClient", "通知 [$deviceId] 连接接受失败", e)
+        }
+    }
+
+    /** A 取消发送给 B 的连接请求 */
+    suspend fun cancelConnectionRequest(deviceId: String) {
+        try {
+            syncRepository.removeSentRequest(deviceId)
+            val targetNode = findNodeByName(deviceId) ?: return
+            val baseUrl = "http://${targetNode.ip}:${targetNode.port}"
+            val myDeviceName = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+
+            Log.d("KtorSyncClient", "取消发给 [$deviceId] 的连接请求...")
+            client.post("$baseUrl/api/cancel_connect") {
+                contentType(ContentType.Application.Json)
+                setBody(com.freeme.textsync.network.model.DeviceInfo(myDeviceName, myDeviceName))
             }
         } catch (e: Exception) {
-            Log.w("KtorSyncClient", "与设备 [${node.name}] 连接请求失败", e)
+            Log.e("KtorSyncClient", "取消 [$deviceId] 连接请求失败", e)
         }
+    }
+
+    /** B 拒绝连接后通知 A 清除等待状态 */
+    suspend fun notifyConnectionRejected(deviceId: String) {
+        try {
+            val targetNode = findNodeByName(deviceId) ?: return
+            val baseUrl = "http://${targetNode.ip}:${targetNode.port}"
+            val myDeviceName = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+
+            Log.d("KtorSyncClient", "通知 [$deviceId] 连接已拒绝...")
+            client.post("$baseUrl/api/connection_rejected") {
+                contentType(ContentType.Application.Json)
+                setBody(com.freeme.textsync.network.model.DeviceInfo(myDeviceName, myDeviceName))
+            }
+        } catch (e: Exception) {
+            Log.e("KtorSyncClient", "通知 [$deviceId] 拒绝失败", e)
+        }
+    }
+
+    /** 断开连接后通知对方也删除授权 */
+    suspend fun notifyDisconnect(deviceId: String) {
+        try {
+            val targetNode = findNodeByName(deviceId) ?: return
+            val baseUrl = "http://${targetNode.ip}:${targetNode.port}"
+            val myDeviceName = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+
+            Log.d("KtorSyncClient", "通知 [$deviceId] 断开连接...")
+            client.post("$baseUrl/api/disconnect") {
+                contentType(ContentType.Application.Json)
+                setBody(com.freeme.textsync.network.model.DeviceInfo(myDeviceName, myDeviceName))
+            }
+        } catch (e: Exception) {
+            Log.e("KtorSyncClient", "通知 [$deviceId] 断开失败", e)
+        }
+    }
+
+    /** 在已发现节点中查找目标设备 */
+    private fun findNodeByName(deviceId: String): DiscoveredNode? {
+        val node = nsdDiscoveryManager.discoveredNodes.value.find { it.name == deviceId }
+        if (node == null) {
+            Log.w("KtorSyncClient", "未找到设备 [$deviceId] 的网络地址")
+        }
+        return node
     }
 
     /** 只推送给已授权（白名单）的已发现节点。 */
@@ -147,7 +205,7 @@ constructor(
         val authorizedIds = authorizedDevices.map { it.deviceId }.toSet()
 
         nodes.forEach { node ->
-            val targetDeviceId = "${node.ip}:${node.port}"
+            val targetDeviceId = node.name
             if (targetDeviceId in authorizedIds) {
                 CoroutineScope(Dispatchers.IO).launch { pushWithRetry(node, item) }
             } else {
@@ -162,7 +220,7 @@ constructor(
         while (attempt < MAX_RETRY) {
             try {
                 val baseUrl = "http://${node.ip}:${node.port}"
-                val targetDeviceId = "${node.ip}:${node.port}"
+                val targetDeviceId = node.name
 
                 val authDevice = syncRepository.getDeviceAuth(targetDeviceId)
                 val token = authDevice?.token

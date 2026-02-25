@@ -8,9 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
@@ -25,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
-import com.freeme.textsync.ui.ConnectionAction
 import com.freeme.textsync.ui.DeviceManagerScreen
 import com.freeme.textsync.ui.DeviceManagerViewModel
 import com.freeme.textsync.ui.MobileSyncScreen
@@ -36,334 +34,330 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
-    private val viewModel: SyncViewModel by viewModels()
-    private val deviceManagerViewModel: DeviceManagerViewModel by viewModels()
+        private val viewModel: SyncViewModel by viewModels()
+        private val deviceManagerViewModel: DeviceManagerViewModel by viewModels()
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        @OptIn(ExperimentalMaterial3Api::class)
+        override fun onCreate(savedInstanceState: Bundle?) {
+                super.onCreate(savedInstanceState)
 
-        val uiModeManager = getSystemService(UI_MODE_SERVICE) as UiModeManager
-        val isTv = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+                val uiModeManager = getSystemService(UI_MODE_SERVICE) as UiModeManager
+                val isTv = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
 
-        setContent {
-            MaterialTheme {
-                val pendingRequest by viewModel.pendingRequests.collectAsState(initial = null)
-                var currentTab by remember { mutableStateOf(0) } // 0: Data, 1: Devices
-                var showMenu by remember { mutableStateOf(false) }
+                setContent {
+                        MaterialTheme {
+                                var currentTab by remember {
+                                        mutableStateOf(0)
+                                } // 0: Data, 1: Devices
+                                var showMenu by remember { mutableStateOf(false) }
 
-                val isNetworkAvailable by viewModel.isNetworkAvailable.collectAsState()
-                val boundPort by viewModel.boundPort.collectAsState()
-                val context = LocalContext.current
+                                val isNetworkAvailable by
+                                        viewModel.isNetworkAvailable.collectAsState()
+                                val boundPort by viewModel.boundPort.collectAsState()
+                                val context = LocalContext.current
 
-                // 判断当前语言是否为中文
-                val currentLocale = AppCompatDelegate.getApplicationLocales().get(0)
-                val isCurrentChinese = currentLocale?.language == "zh"
-                val currentLangName =
-                        if (isCurrentChinese) stringResource(R.string.lang_chinese)
-                        else stringResource(R.string.lang_english)
+                                // 判断当前语言是否为中文
+                                val currentLocale = AppCompatDelegate.getApplicationLocales().get(0)
+                                val isCurrentChinese = currentLocale?.language == "zh"
+                                val currentLangName =
+                                        if (isCurrentChinese) stringResource(R.string.lang_chinese)
+                                        else stringResource(R.string.lang_english)
 
-                Scaffold(
-                        topBar = {
-                            if (!isTv) {
-                                TopAppBar(
-                                        title = {
-                                            Column {
-                                                Text(
-                                                        if (currentTab == 0)
-                                                                stringResource(
-                                                                        R.string.app_name_mobile
-                                                                )
-                                                        else
-                                                                stringResource(
-                                                                        R.string
-                                                                                .title_device_manager
-                                                                ),
-                                                        style = MaterialTheme.typography.titleLarge
-                                                )
-
-                                                Row(
-                                                        verticalAlignment =
-                                                                Alignment.CenterVertically,
-                                                        horizontalArrangement =
-                                                                Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    // WiFi 连接状态小圆点
-                                                    Box(
-                                                            modifier =
-                                                                    Modifier.size(8.dp)
-                                                                            .clip(CircleShape)
-                                                                            .background(
-                                                                                    if (isNetworkAvailable
-                                                                                    )
-                                                                                            MaterialTheme
-                                                                                                    .colorScheme
-                                                                                                    .primary
-                                                                                    else
-                                                                                            MaterialTheme
-                                                                                                    .colorScheme
-                                                                                                    .error
-                                                                            )
-                                                    )
-                                                    Text(
-                                                            text =
-                                                                    if (isNetworkAvailable)
-                                                                            stringResource(
-                                                                                    R.string
-                                                                                            .wifi_connected
-                                                                            )
-                                                                    else
-                                                                            stringResource(
-                                                                                    R.string
-                                                                                            .wifi_disconnected
-                                                                            ),
-                                                            style =
-                                                                    MaterialTheme.typography
-                                                                            .labelMedium,
-                                                            color =
-                                                                    if (isNetworkAvailable)
-                                                                            MaterialTheme
-                                                                                    .colorScheme
-                                                                                    .primary
-                                                                    else
-                                                                            MaterialTheme
-                                                                                    .colorScheme
-                                                                                    .error
-                                                    )
-
-                                                    // 端口
-                                                    Text(
-                                                            text =
-                                                                    "Port: ${boundPort ?: stringResource(R.string.not_started)}",
-                                                            style =
-                                                                    MaterialTheme.typography
-                                                                            .labelMedium,
-                                                            color =
-                                                                    MaterialTheme.colorScheme
-                                                                            .onSurfaceVariant
-                                                    )
-
-                                                    // 设备名称
-                                                    Text(
-                                                            text =
-                                                                    "📱 ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
-                                                            style =
-                                                                    MaterialTheme.typography
-                                                                            .labelMedium,
-                                                            color =
-                                                                    MaterialTheme.colorScheme
-                                                                            .onSurfaceVariant,
-                                                            maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        actions = {
-                                            Box {
-                                                IconButton(onClick = { showMenu = true }) {
-                                                    Icon(
-                                                            Icons.Filled.MoreVert,
-                                                            contentDescription = "Menu"
-                                                    )
-                                                }
-                                                DropdownMenu(
-                                                        expanded = showMenu,
-                                                        onDismissRequest = { showMenu = false }
-                                                ) {
-                                                    DropdownMenuItem(
-                                                            text = {
-                                                                Text(
-                                                                        stringResource(
-                                                                                R.string
-                                                                                        .menu_broadcast_online
-                                                                        )
-                                                                )
-                                                            },
-                                                            onClick = {
-                                                                viewModel.broadcastOnline()
-                                                                Toast.makeText(
-                                                                                context,
-                                                                                context.getString(
-                                                                                        R.string
-                                                                                                .toast_broadcast_done
-                                                                                ),
-                                                                                Toast.LENGTH_SHORT
-                                                                        )
-                                                                        .show()
-                                                                showMenu = false
-                                                            }
-                                                    )
-                                                    DropdownMenuItem(
-                                                            text = {
-                                                                Text(
-                                                                        stringResource(
-                                                                                R.string
-                                                                                        .menu_sync_all
-                                                                        )
-                                                                )
-                                                            },
-                                                            onClick = {
-                                                                viewModel.syncAllItems()
-                                                                Toast.makeText(
-                                                                                context,
-                                                                                context.getString(
-                                                                                        R.string
-                                                                                                .toast_sync_all_done
-                                                                                ),
-                                                                                Toast.LENGTH_SHORT
-                                                                        )
-                                                                        .show()
-                                                                showMenu = false
-                                                            }
-                                                    )
-                                                    DropdownMenuItem(
-                                                            text = {
-                                                                Text(
-                                                                        stringResource(
-                                                                                R.string
-                                                                                        .menu_switch_language,
-                                                                                currentLangName
-                                                                        )
-                                                                )
-                                                            },
-                                                            onClick = {
-                                                                val newLocale =
-                                                                        if (isCurrentChinese) "en"
-                                                                        else "zh-CN"
-                                                                AppCompatDelegate
-                                                                        .setApplicationLocales(
-                                                                                LocaleListCompat
-                                                                                        .forLanguageTags(
-                                                                                                newLocale
+                                Scaffold(
+                                        topBar = {
+                                                if (!isTv) {
+                                                        TopAppBar(
+                                                                title = {
+                                                                        Column {
+                                                                                Text(
+                                                                                        if (currentTab ==
+                                                                                                        0
                                                                                         )
-                                                                        )
-                                                                showMenu = false
-                                                            }
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        colors =
-                                                TopAppBarDefaults.topAppBarColors(
-                                                        containerColor =
-                                                                MaterialTheme.colorScheme
-                                                                        .primaryContainer,
-                                                        titleContentColor =
-                                                                MaterialTheme.colorScheme.primary
-                                                )
-                                )
-                            }
-                        },
-                        bottomBar = {
-                            if (!isTv) {
-                                NavigationBar {
-                                    NavigationBarItem(
-                                            icon = {
-                                                Icon(
-                                                        imageVector = Icons.Default.List,
-                                                        contentDescription = null
-                                                )
-                                            },
-                                            label = { Text("数据") },
-                                            selected = currentTab == 0,
-                                            onClick = { currentTab = 0 }
-                                    )
-                                    NavigationBarItem(
-                                            icon = {
-                                                Icon(
-                                                        imageVector = Icons.Default.Settings,
-                                                        contentDescription = null
-                                                )
-                                            },
-                                            label = { Text("设备") },
-                                            selected = currentTab == 1,
-                                            onClick = { currentTab = 1 }
-                                    )
-                                }
-                            }
-                        }
-                ) { paddingValues ->
-                    Surface(
-                            modifier = Modifier.fillMaxSize().padding(paddingValues),
-                            color = MaterialTheme.colorScheme.background
-                    ) {
-                        if (isTv) {
-                            TvSyncScreen(viewModel = viewModel)
-                        } else {
-                            if (currentTab == 0) {
-                                MobileSyncScreen(viewModel = viewModel)
-                            } else {
-                                DeviceManagerScreen(
-                                        viewModel = deviceManagerViewModel,
-                                        onNavigateBack = { currentTab = 0 }
-                                )
-                            }
-                        }
+                                                                                                stringResource(
+                                                                                                        R.string
+                                                                                                                .app_name_mobile
+                                                                                                )
+                                                                                        else
+                                                                                                stringResource(
+                                                                                                        R.string
+                                                                                                                .title_device_manager
+                                                                                                ),
+                                                                                        style =
+                                                                                                MaterialTheme
+                                                                                                        .typography
+                                                                                                        .titleLarge
+                                                                                )
 
-                        // 连接请求弹窗（全局，不受页面切换影响）
-                        pendingRequest?.let { request ->
-                            androidx.compose.material3.AlertDialog(
-                                    onDismissRequest = {
-                                        viewModel.handleConnectionRequest(
-                                                request.deviceId,
-                                                request.deviceName,
-                                                ConnectionAction.REJECT
-                                        )
-                                    },
-                                    title = { androidx.compose.material3.Text("连接请求") },
-                                    text = {
-                                        androidx.compose.material3.Text(
-                                                "设备 [${request.deviceName}] 正在请求连接。是否允许？"
-                                        )
-                                    },
-                                    confirmButton = {
-                                        androidx.compose.material3.TextButton(
-                                                onClick = {
-                                                    viewModel.handleConnectionRequest(
-                                                            request.deviceId,
-                                                            request.deviceName,
-                                                            ConnectionAction.ALLOW
-                                                    )
+                                                                                Row(
+                                                                                        verticalAlignment =
+                                                                                                Alignment
+                                                                                                        .CenterVertically,
+                                                                                        horizontalArrangement =
+                                                                                                Arrangement
+                                                                                                        .spacedBy(
+                                                                                                                8.dp
+                                                                                                        )
+                                                                                ) {
+                                                                                        // WiFi
+                                                                                        // 连接状态小圆点
+                                                                                        Box(
+                                                                                                modifier =
+                                                                                                        Modifier.size(
+                                                                                                                        8.dp
+                                                                                                                )
+                                                                                                                .clip(
+                                                                                                                        CircleShape
+                                                                                                                )
+                                                                                                                .background(
+                                                                                                                        if (isNetworkAvailable
+                                                                                                                        )
+                                                                                                                                MaterialTheme
+                                                                                                                                        .colorScheme
+                                                                                                                                        .primary
+                                                                                                                        else
+                                                                                                                                MaterialTheme
+                                                                                                                                        .colorScheme
+                                                                                                                                        .error
+                                                                                                                )
+                                                                                        )
+                                                                                        Text(
+                                                                                                text =
+                                                                                                        if (isNetworkAvailable
+                                                                                                        )
+                                                                                                                stringResource(
+                                                                                                                        R.string
+                                                                                                                                .wifi_connected
+                                                                                                                )
+                                                                                                        else
+                                                                                                                stringResource(
+                                                                                                                        R.string
+                                                                                                                                .wifi_disconnected
+                                                                                                                ),
+                                                                                                style =
+                                                                                                        MaterialTheme
+                                                                                                                .typography
+                                                                                                                .labelMedium,
+                                                                                                color =
+                                                                                                        if (isNetworkAvailable
+                                                                                                        )
+                                                                                                                MaterialTheme
+                                                                                                                        .colorScheme
+                                                                                                                        .primary
+                                                                                                        else
+                                                                                                                MaterialTheme
+                                                                                                                        .colorScheme
+                                                                                                                        .error
+                                                                                        )
+
+                                                                                        // 端口
+                                                                                        Text(
+                                                                                                text =
+                                                                                                        "Port: ${boundPort ?: stringResource(R.string.not_started)}",
+                                                                                                style =
+                                                                                                        MaterialTheme
+                                                                                                                .typography
+                                                                                                                .labelMedium,
+                                                                                                color =
+                                                                                                        MaterialTheme
+                                                                                                                .colorScheme
+                                                                                                                .onSurfaceVariant
+                                                                                        )
+
+                                                                                        // 设备名称
+                                                                                        Text(
+                                                                                                text =
+                                                                                                        "📱 ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+                                                                                                style =
+                                                                                                        MaterialTheme
+                                                                                                                .typography
+                                                                                                                .labelMedium,
+                                                                                                color =
+                                                                                                        MaterialTheme
+                                                                                                                .colorScheme
+                                                                                                                .onSurfaceVariant,
+                                                                                                maxLines =
+                                                                                                        1
+                                                                                        )
+                                                                                }
+                                                                        }
+                                                                },
+                                                                actions = {
+                                                                        Box {
+                                                                                IconButton(
+                                                                                        onClick = {
+                                                                                                showMenu =
+                                                                                                        true
+                                                                                        }
+                                                                                ) {
+                                                                                        Icon(
+                                                                                                Icons.Filled
+                                                                                                        .MoreVert,
+                                                                                                contentDescription =
+                                                                                                        "Menu"
+                                                                                        )
+                                                                                }
+                                                                                DropdownMenu(
+                                                                                        expanded =
+                                                                                                showMenu,
+                                                                                        onDismissRequest = {
+                                                                                                showMenu =
+                                                                                                        false
+                                                                                        }
+                                                                                ) {
+                                                                                        DropdownMenuItem(
+                                                                                                text = {
+                                                                                                        Text(
+                                                                                                                stringResource(
+                                                                                                                        R.string
+                                                                                                                                .menu_broadcast_online
+                                                                                                                )
+                                                                                                        )
+                                                                                                },
+                                                                                                onClick = {
+                                                                                                        viewModel
+                                                                                                                .broadcastOnline()
+                                                                                                        Toast.makeText(
+                                                                                                                        context,
+                                                                                                                        context.getString(
+                                                                                                                                R.string
+                                                                                                                                        .toast_broadcast_done
+                                                                                                                        ),
+                                                                                                                        Toast.LENGTH_SHORT
+                                                                                                                )
+                                                                                                                .show()
+                                                                                                        showMenu =
+                                                                                                                false
+                                                                                                }
+                                                                                        )
+                                                                                        DropdownMenuItem(
+                                                                                                text = {
+                                                                                                        Text(
+                                                                                                                stringResource(
+                                                                                                                        R.string
+                                                                                                                                .menu_sync_all
+                                                                                                                )
+                                                                                                        )
+                                                                                                },
+                                                                                                onClick = {
+                                                                                                        viewModel
+                                                                                                                .syncAllItems()
+                                                                                                        Toast.makeText(
+                                                                                                                        context,
+                                                                                                                        context.getString(
+                                                                                                                                R.string
+                                                                                                                                        .toast_sync_all_done
+                                                                                                                        ),
+                                                                                                                        Toast.LENGTH_SHORT
+                                                                                                                )
+                                                                                                                .show()
+                                                                                                        showMenu =
+                                                                                                                false
+                                                                                                }
+                                                                                        )
+                                                                                        DropdownMenuItem(
+                                                                                                text = {
+                                                                                                        Text(
+                                                                                                                stringResource(
+                                                                                                                        R.string
+                                                                                                                                .menu_switch_language,
+                                                                                                                        currentLangName
+                                                                                                                )
+                                                                                                        )
+                                                                                                },
+                                                                                                onClick = {
+                                                                                                        val newLocale =
+                                                                                                                if (isCurrentChinese
+                                                                                                                )
+                                                                                                                        "en"
+                                                                                                                else
+                                                                                                                        "zh-CN"
+                                                                                                        AppCompatDelegate
+                                                                                                                .setApplicationLocales(
+                                                                                                                        LocaleListCompat
+                                                                                                                                .forLanguageTags(
+                                                                                                                                        newLocale
+                                                                                                                                )
+                                                                                                                )
+                                                                                                        showMenu =
+                                                                                                                false
+                                                                                                }
+                                                                                        )
+                                                                                }
+                                                                        }
+                                                                },
+                                                                colors =
+                                                                        TopAppBarDefaults
+                                                                                .topAppBarColors(
+                                                                                        containerColor =
+                                                                                                MaterialTheme
+                                                                                                        .colorScheme
+                                                                                                        .primaryContainer,
+                                                                                        titleContentColor =
+                                                                                                MaterialTheme
+                                                                                                        .colorScheme
+                                                                                                        .primary
+                                                                                )
+                                                        )
                                                 }
+                                        },
+                                        bottomBar = {
+                                                if (!isTv) {
+                                                        NavigationBar {
+                                                                NavigationBarItem(
+                                                                        icon = {
+                                                                                Icon(
+                                                                                        imageVector =
+                                                                                                Icons.Default
+                                                                                                        .List,
+                                                                                        contentDescription =
+                                                                                                null
+                                                                                )
+                                                                        },
+                                                                        label = { Text("数据") },
+                                                                        selected = currentTab == 0,
+                                                                        onClick = { currentTab = 0 }
+                                                                )
+                                                                NavigationBarItem(
+                                                                        icon = {
+                                                                                Icon(
+                                                                                        imageVector =
+                                                                                                Icons.Default
+                                                                                                        .Settings,
+                                                                                        contentDescription =
+                                                                                                null
+                                                                                )
+                                                                        },
+                                                                        label = { Text("设备") },
+                                                                        selected = currentTab == 1,
+                                                                        onClick = { currentTab = 1 }
+                                                                )
+                                                        }
+                                                }
+                                        }
+                                ) { paddingValues ->
+                                        Surface(
+                                                modifier =
+                                                        Modifier.fillMaxSize()
+                                                                .padding(paddingValues),
+                                                color = MaterialTheme.colorScheme.background
                                         ) {
-                                            androidx.compose.material3.Text(
-                                                    "允许",
-                                                    color = MaterialTheme.colorScheme.primary
-                                            )
+                                                if (isTv) {
+                                                        TvSyncScreen(viewModel = viewModel)
+                                                } else {
+                                                        if (currentTab == 0) {
+                                                                MobileSyncScreen(
+                                                                        viewModel = viewModel
+                                                                )
+                                                        } else {
+                                                                DeviceManagerScreen(
+                                                                        viewModel =
+                                                                                deviceManagerViewModel
+                                                                )
+                                                        }
+                                                }
                                         }
-                                    },
-                                    dismissButton = {
-                                        androidx.compose.foundation.layout.Row {
-                                            androidx.compose.material3.TextButton(
-                                                    onClick = {
-                                                        viewModel.handleConnectionRequest(
-                                                                request.deviceId,
-                                                                request.deviceName,
-                                                                ConnectionAction.BLOCK
-                                                        )
-                                                    }
-                                            ) {
-                                                androidx.compose.material3.Text(
-                                                        "拒绝并拉黑",
-                                                        color = MaterialTheme.colorScheme.error
-                                                )
-                                            }
-                                            androidx.compose.material3.TextButton(
-                                                    onClick = {
-                                                        viewModel.handleConnectionRequest(
-                                                                request.deviceId,
-                                                                request.deviceName,
-                                                                ConnectionAction.REJECT
-                                                        )
-                                                    }
-                                            ) { androidx.compose.material3.Text("拒绝") }
-                                        }
-                                    }
-                            )
+                                }
                         }
-                    }
                 }
-            }
         }
-    }
 }

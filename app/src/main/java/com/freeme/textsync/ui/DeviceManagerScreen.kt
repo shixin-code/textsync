@@ -1,6 +1,5 @@
 package com.freeme.textsync.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,12 +14,12 @@ import com.freeme.textsync.R
 import com.freeme.textsync.network.DiscoveredNode
 
 @Composable
-fun DeviceManagerScreen(viewModel: DeviceManagerViewModel, onNavigateBack: () -> Unit) {
+fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
     val authorizedDevices by viewModel.authorizedDevices.collectAsState()
     val blockedDevices by viewModel.blockedDevices.collectAsState()
     val discoveredNodes by viewModel.discoveredNodes.collectAsState()
-
-    var showConnectDialog by remember { mutableStateOf<DiscoveredNode?>(null) }
+    val pendingRequests by viewModel.pendingRequests.collectAsState()
+    val sentRequests by viewModel.sentRequests.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (discoveredNodes.isEmpty()) {
@@ -37,9 +36,7 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel, onNavigateBack: () ->
                     discoveredNodes.sortedByDescending { node ->
                         val isConnected =
                                 authorizedDevices.any {
-                                    it.deviceId == "${node.ip}:${node.port}" &&
-                                            it.token != null &&
-                                            !it.isBlocked
+                                    it.deviceId == node.name && it.token != null && !it.isBlocked
                                 }
                         if (isConnected) 1 else 0
                     }
@@ -49,44 +46,44 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel, onNavigateBack: () ->
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
             ) {
-                items(sortedNodes, key = { "${it.ip}:${it.port}" }) { node ->
-                    val deviceId = "${node.ip}:${node.port}"
+                items(sortedNodes, key = { it.name }) { node ->
+                    val deviceId = node.name
                     val isBlocked = blockedDevices.any { it.deviceId == deviceId }
                     val isConnected =
                             authorizedDevices.any {
                                 it.deviceId == deviceId && it.token != null && !it.isBlocked
                             }
+                    val isPending = pendingRequests.containsKey(deviceId)
+                    val isWaiting = sentRequests.contains(deviceId)
 
                     DeviceCard(
                             node = node,
                             isConnected = isConnected,
                             isBlocked = isBlocked,
-                            onConnectClick = { showConnectDialog = node },
+                            isPending = isPending,
+                            isWaiting = isWaiting,
+                            onConnectClick = { viewModel.requestConnection(node) },
+                            onCancelClick = { viewModel.cancelConnectionRequest(deviceId) },
+                            onAcceptClick = {
+                                viewModel.handleConnectionRequest(
+                                        deviceId,
+                                        node.name,
+                                        ConnectionAction.ALLOW
+                                )
+                            },
+                            onRejectClick = {
+                                viewModel.handleConnectionRequest(
+                                        deviceId,
+                                        node.name,
+                                        ConnectionAction.REJECT
+                                )
+                            },
                             onDisconnectClick = { viewModel.disconnectDevice(deviceId) },
                             onUnblockClick = { viewModel.unblockDevice(deviceId) }
                     )
                 }
             }
         }
-    }
-
-    if (showConnectDialog != null) {
-        AlertDialog(
-                onDismissRequest = { showConnectDialog = null },
-                title = { Text("确认连接") },
-                text = { Text("是否向设备 [${showConnectDialog?.name}] 发送连接请求？\n只有互相连接的设备才会同步数据。") },
-                confirmButton = {
-                    TextButton(
-                            onClick = {
-                                viewModel.requestConnection(showConnectDialog!!)
-                                showConnectDialog = null
-                            }
-                    ) { Text("发送请求") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showConnectDialog = null }) { Text("取消") }
-                }
-        )
     }
 }
 
@@ -95,20 +92,17 @@ fun DeviceCard(
         node: DiscoveredNode,
         isConnected: Boolean,
         isBlocked: Boolean,
+        isPending: Boolean,
+        isWaiting: Boolean,
         onConnectClick: () -> Unit,
+        onCancelClick: () -> Unit,
+        onAcceptClick: () -> Unit,
+        onRejectClick: () -> Unit,
         onDisconnectClick: () -> Unit,
         onUnblockClick: () -> Unit
 ) {
     Card(
-            modifier =
-                    Modifier.fillMaxWidth()
-                            .then(
-                                    if (!isConnected && !isBlocked) {
-                                        Modifier.clickable { onConnectClick() }
-                                    } else {
-                                        Modifier
-                                    }
-                            ),
+            modifier = Modifier.fillMaxWidth(),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
@@ -127,51 +121,97 @@ fun DeviceCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (isConnected) {
-                    Text(
-                            text = "已连接",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                    )
-                } else if (isBlocked) {
-                    Text(
-                            text = "已拉黑",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
-                    )
-                } else {
-                    Text(
-                            text = "未连接 (点击连接)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                // 状态标签
+                when {
+                    isConnected ->
+                            Text(
+                                    text = "✅ 已连接",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                            )
+                    isBlocked ->
+                            Text(
+                                    text = "🚫 已拉黑",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                            )
+                    isWaiting ->
+                            Text(
+                                    text = "⏳ 等待对方处理...",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary
+                            )
+                    isPending ->
+                            Text(
+                                    text = "📩 对方请求连接",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                            )
+                    else ->
+                            Text(
+                                    text = "未连接",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                 }
             }
 
-            if (isConnected) {
-                TextButton(
-                        onClick = onDisconnectClick,
-                        colors =
-                                ButtonDefaults.textButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.error
-                                )
-                ) { Text(stringResource(R.string.action_disconnect)) }
-            } else if (isBlocked) {
-                TextButton(
-                        onClick = onUnblockClick,
-                        colors =
-                                ButtonDefaults.textButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.primary
-                                )
-                ) { Text(stringResource(R.string.action_unblock)) }
-            } else {
-                TextButton(
-                        onClick = onConnectClick,
-                        colors =
-                                ButtonDefaults.textButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.primary
-                                )
-                ) { Text("连接") }
+            // 操作按钮
+            when {
+                isConnected -> {
+                    TextButton(
+                            onClick = onDisconnectClick,
+                            colors =
+                                    ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.error
+                                    )
+                    ) { Text(stringResource(R.string.action_disconnect)) }
+                }
+                isBlocked -> {
+                    TextButton(
+                            onClick = onUnblockClick,
+                            colors =
+                                    ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.primary
+                                    )
+                    ) { Text(stringResource(R.string.action_unblock)) }
+                }
+                isWaiting -> {
+                    TextButton(
+                            onClick = onCancelClick,
+                            colors =
+                                    ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.error
+                                    )
+                    ) { Text("取消") }
+                }
+                isPending -> {
+                    Row {
+                        TextButton(
+                                onClick = onRejectClick,
+                                colors =
+                                        ButtonDefaults.textButtonColors(
+                                                contentColor = MaterialTheme.colorScheme.error
+                                        )
+                        ) { Text("拒绝") }
+                        TextButton(
+                                onClick = onAcceptClick,
+                                colors =
+                                        ButtonDefaults.textButtonColors(
+                                                contentColor = MaterialTheme.colorScheme.primary
+                                        )
+                        ) { Text("接收") }
+                    }
+                }
+                else -> {
+                    TextButton(
+                            onClick = onConnectClick,
+                            colors =
+                                    ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.primary
+                                    )
+                    ) { Text("连接") }
+                }
             }
         }
     }
