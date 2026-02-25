@@ -1,10 +1,9 @@
 package com.freeme.textsync.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,7 +14,6 @@ import androidx.compose.ui.unit.dp
 import com.freeme.textsync.R
 import com.freeme.textsync.network.DiscoveredNode
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceManagerScreen(viewModel: DeviceManagerViewModel, onNavigateBack: () -> Unit) {
     val authorizedDevices by viewModel.authorizedDevices.collectAsState()
@@ -24,67 +22,49 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel, onNavigateBack: () ->
 
     var showConnectDialog by remember { mutableStateOf<DiscoveredNode?>(null) }
 
-    Scaffold(
-            topBar = {
-                TopAppBar(
-                        title = { Text(stringResource(R.string.title_device_manager)) },
-                        navigationIcon = {
-                            IconButton(onClick = onNavigateBack) {
-                                Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                            }
-                        },
-                        colors =
-                                TopAppBarDefaults.topAppBarColors(
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        titleContentColor = MaterialTheme.colorScheme.primary
-                                )
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (discoveredNodes.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                        stringResource(R.string.empty_device_list),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-    ) { paddingValues ->
-        Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            if (discoveredNodes.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                            stringResource(R.string.empty_device_list),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                // 已连接设备排在前面
-                val sortedNodes =
-                        discoveredNodes.sortedByDescending { node ->
-                            val isConnected =
-                                    authorizedDevices.any {
-                                        it.deviceId == "${node.ip}:${node.port}" &&
-                                                it.token != null &&
-                                                !it.isBlocked
-                                    }
-                            if (isConnected) 1 else 0
-                        }
-
-                LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                ) {
-                    items(sortedNodes, key = { "${it.ip}:${it.port}" }) { node ->
-                        val deviceId = "${node.ip}:${node.port}"
-                        val isBlocked = blockedDevices.any { it.deviceId == deviceId }
+        } else {
+            // 已连接设备排在前面
+            val sortedNodes =
+                    discoveredNodes.sortedByDescending { node ->
                         val isConnected =
                                 authorizedDevices.any {
-                                    it.deviceId == deviceId && it.token != null && !it.isBlocked
+                                    it.deviceId == "${node.ip}:${node.port}" &&
+                                            it.token != null &&
+                                            !it.isBlocked
                                 }
-
-                        DeviceCard(
-                                node = node,
-                                isConnected = isConnected,
-                                isBlocked = isBlocked,
-                                onConnectClick = { showConnectDialog = node },
-                                onDisconnectClick = { viewModel.disconnectDevice(deviceId) },
-                                onUnblockClick = { viewModel.unblockDevice(deviceId) }
-                        )
+                        if (isConnected) 1 else 0
                     }
+
+            LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+            ) {
+                items(sortedNodes, key = { "${it.ip}:${it.port}" }) { node ->
+                    val deviceId = "${node.ip}:${node.port}"
+                    val isBlocked = blockedDevices.any { it.deviceId == deviceId }
+                    val isConnected =
+                            authorizedDevices.any {
+                                it.deviceId == deviceId && it.token != null && !it.isBlocked
+                            }
+
+                    DeviceCard(
+                            node = node,
+                            isConnected = isConnected,
+                            isBlocked = isBlocked,
+                            onConnectClick = { showConnectDialog = node },
+                            onDisconnectClick = { viewModel.disconnectDevice(deviceId) },
+                            onUnblockClick = { viewModel.unblockDevice(deviceId) }
+                    )
                 }
             }
         }
@@ -138,7 +118,7 @@ fun DeviceCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                        text = node.name,
+                        text = "📱 ${node.name}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                 )

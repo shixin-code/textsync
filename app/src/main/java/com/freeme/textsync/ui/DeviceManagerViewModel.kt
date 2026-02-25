@@ -37,11 +37,11 @@ constructor(
                         initialValue = emptyList()
                 )
 
-        val discoveredNodes: StateFlow<List<DiscoveredNode>> =
+        val discoveredNodes: StateFlow<Set<DiscoveredNode>> =
                 nsdDiscoveryManager.discoveredNodes.stateIn(
                         scope = viewModelScope,
                         started = SharingStarted.WhileSubscribed(5000),
-                        initialValue = emptyList()
+                        initialValue = emptySet()
                 )
 
         fun disconnectDevice(deviceId: String) {
