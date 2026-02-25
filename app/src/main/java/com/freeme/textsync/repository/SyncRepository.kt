@@ -1,7 +1,10 @@
 package com.freeme.textsync.repository
 
+import com.freeme.textsync.data.local.dao.DeviceAuthDao
 import com.freeme.textsync.data.local.dao.SyncDao
+import com.freeme.textsync.data.local.entity.DeviceAuth
 import com.freeme.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.network.model.DeviceInfo
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -9,7 +12,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 @Singleton
-class SyncRepository @Inject constructor(private val syncDao: SyncDao) {
+class SyncRepository
+@Inject
+constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthDao) {
     // 监听本地存活的数据，用于界面渲染
     val activeItems: Flow<List<SyncItem>> = syncDao.getAllActiveItems()
 
@@ -18,6 +23,55 @@ class SyncRepository @Inject constructor(private val syncDao: SyncDao) {
     // 发射给网络层的本地变更流，网络层收到后推送到其他设备
     private val _localChanges = MutableSharedFlow<SyncItem>(extraBufferCapacity = 64)
     val localChanges = _localChanges.asSharedFlow()
+
+    // 内存中维护的待确认请求队列
+    private val _pendingRequestsQueue = mutableMapOf<String, DeviceInfo>()
+
+    // 发射给UI层的待确认设备连接请求流
+    private val _pendingRequestFlow = MutableSharedFlow<DeviceInfo>(extraBufferCapacity = 10)
+    val pendingRequestFlow = _pendingRequestFlow.asSharedFlow()
+
+    // 设备认证状态流
+    val authorizedDevices: Flow<List<DeviceAuth>> = deviceAuthDao.getAuthorizedDevices()
+    val blockedDevices: Flow<List<DeviceAuth>> = deviceAuthDao.getBlockedDevices()
+
+    fun getPendingRequest(deviceId: String): DeviceInfo? {
+        return _pendingRequestsQueue[deviceId]
+    }
+
+    fun hasPendingRequest(deviceId: String): Boolean {
+        return _pendingRequestsQueue.containsKey(deviceId)
+    }
+
+    fun addPendingRequest(deviceInfo: DeviceInfo) {
+        _pendingRequestsQueue[deviceInfo.deviceId] = deviceInfo
+        _pendingRequestFlow.tryEmit(deviceInfo)
+    }
+
+    fun removePendingRequest(deviceId: String) {
+        _pendingRequestsQueue.remove(deviceId)
+    }
+
+    suspend fun getDeviceAuth(deviceId: String): DeviceAuth? {
+        return deviceAuthDao.getDeviceAuth(deviceId)
+    }
+
+    suspend fun saveOrUpdateDeviceAuth(deviceAuth: DeviceAuth) {
+        deviceAuthDao.insertOrUpdate(deviceAuth)
+        removePendingRequest(deviceAuth.deviceId)
+    }
+
+    suspend fun deleteDeviceAuth(deviceId: String) {
+        deviceAuthDao.deleteDeviceAuth(deviceId)
+        removePendingRequest(deviceId)
+    }
+
+    suspend fun updateDeviceBlockStatus(deviceId: String, isBlocked: Boolean) {
+        deviceAuthDao.updateBlockStatus(deviceId, isBlocked)
+        if (isBlocked) {
+            removePendingRequest(deviceId)
+        }
+    }
 
     // 从本地 UI 新增或更新某一条目
     suspend fun saveOrUpdateItemLocal(item: SyncItem) {
