@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 @Singleton
 class SyncRepository
@@ -27,15 +28,11 @@ constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthD
     private val _localChanges = MutableSharedFlow<SyncItem>(extraBufferCapacity = 64)
     val localChanges = _localChanges.asSharedFlow()
 
-    // 内存中维护的待确认请求队列
-    private val _pendingRequestsQueue = mutableMapOf<String, DeviceInfo>()
-
-    // 发射给UI层的待确认设备连接请求流（现在包含所有请求）
+    // 待确认的设备连接请求（直接用 StateFlow 管理不可变 Map，无需额外 backing collection）
     private val _pendingRequestsFlow = MutableStateFlow<Map<String, DeviceInfo>>(emptyMap())
     val pendingRequestsFlow: StateFlow<Map<String, DeviceInfo>> = _pendingRequestsFlow.asStateFlow()
 
-    // 内存中维护的已发送连接请求集合（A 端的"等待中"状态）
-    private val _sentRequests = mutableSetOf<String>()
+    // 已发送的连接请求集合（A 端的"等待中"状态）
     private val _sentRequestsFlow = MutableStateFlow<Set<String>>(emptySet())
     val sentRequestsFlow: StateFlow<Set<String>> = _sentRequestsFlow.asStateFlow()
 
@@ -44,31 +41,27 @@ constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthD
     val blockedDevices: Flow<List<DeviceAuth>> = deviceAuthDao.getBlockedDevices()
 
     fun getPendingRequest(deviceId: String): DeviceInfo? {
-        return _pendingRequestsQueue[deviceId]
+        return _pendingRequestsFlow.value[deviceId]
     }
 
     fun hasPendingRequest(deviceId: String): Boolean {
-        return _pendingRequestsQueue.containsKey(deviceId)
+        return _pendingRequestsFlow.value.containsKey(deviceId)
     }
 
     fun addPendingRequest(deviceInfo: DeviceInfo) {
-        _pendingRequestsQueue[deviceInfo.deviceId] = deviceInfo
-        _pendingRequestsFlow.value = HashMap(_pendingRequestsQueue)
+        _pendingRequestsFlow.update { current -> current + (deviceInfo.deviceId to deviceInfo) }
     }
 
     fun removePendingRequest(deviceId: String) {
-        _pendingRequestsQueue.remove(deviceId)
-        _pendingRequestsFlow.value = HashMap(_pendingRequestsQueue)
+        _pendingRequestsFlow.update { current -> current - deviceId }
     }
 
     fun addSentRequest(deviceId: String) {
-        _sentRequests.add(deviceId)
-        _sentRequestsFlow.value = HashSet(_sentRequests)
+        _sentRequestsFlow.update { current -> current + deviceId }
     }
 
     fun removeSentRequest(deviceId: String) {
-        _sentRequests.remove(deviceId)
-        _sentRequestsFlow.value = HashSet(_sentRequests)
+        _sentRequestsFlow.update { current -> current - deviceId }
     }
 
     suspend fun getDeviceAuth(deviceId: String): DeviceAuth? {

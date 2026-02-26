@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freeme.textsync.data.local.entity.DeviceAuth
 import com.freeme.textsync.network.DiscoveredNode
-import com.freeme.textsync.network.KtorSyncClient
 import com.freeme.textsync.network.NsdDiscoveryManager
 import com.freeme.textsync.network.model.DeviceInfo
+import com.freeme.textsync.repository.ConnectionRepository
 import com.freeme.textsync.repository.SyncRepository
+import com.freeme.textsync.ui.event.UiEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -21,8 +23,11 @@ class DeviceManagerViewModel
 constructor(
     private val syncRepository: SyncRepository,
         private val nsdDiscoveryManager: NsdDiscoveryManager,
-        private val ktorSyncClient: KtorSyncClient
+        private val connectionRepository: ConnectionRepository
 ) : ViewModel() {
+
+    /** 一次性 UI 事件（Snackbar 提示等） */
+    val uiEvents: SharedFlow<UiEvent> = connectionRepository.uiEvents
 
     val authorizedDevices: StateFlow<List<DeviceAuth>> =
             syncRepository.authorizedDevices.stateIn(
@@ -61,24 +66,21 @@ constructor(
 
         /** 发起连接请求 */
         fun requestConnection(node: DiscoveredNode) {
-            viewModelScope.launch { ktorSyncClient.requestConnection(node) }
+            viewModelScope.launch { connectionRepository.requestConnection(node) }
         }
 
         /** 取消已发送的连接请求 */
         fun cancelConnectionRequest(deviceId: String) {
-            viewModelScope.launch { ktorSyncClient.cancelConnectionRequest(deviceId) }
+            viewModelScope.launch { connectionRepository.cancelConnectionRequest(deviceId) }
         }
 
         /** 断开连接（同时通知对方） */
         fun disconnectDevice(deviceId: String) {
-            viewModelScope.launch {
-                    syncRepository.deleteDeviceAuth(deviceId)
-                        ktorSyncClient.notifyDisconnect(deviceId)
-                }
+            viewModelScope.launch { connectionRepository.disconnectDevice(deviceId) }
         }
 
         fun unblockDevice(deviceId: String) {
-            viewModelScope.launch { syncRepository.deleteDeviceAuth(deviceId) }
+            viewModelScope.launch { connectionRepository.unblockDevice(deviceId) }
         }
 
         /** 处理收到的连接请求 */
@@ -90,32 +92,15 @@ constructor(
             viewModelScope.launch {
                     when (action) {
                             ConnectionAction.ALLOW -> {
-                                    val token = java.util.UUID.randomUUID().toString()
-                                        val auth =
-                                            DeviceAuth(
-                                                    deviceId = deviceId,
-                                                        deviceName = deviceName,
-                                                        token = token,
-                                                        isBlocked = false
-                                                )
-                                        syncRepository.saveOrUpdateDeviceAuth(auth)
-                                        ktorSyncClient.notifyConnectionAccepted(deviceId, token)
-                                }
-                                ConnectionAction.REJECT -> {
-                                    syncRepository.removePendingRequest(deviceId)
-                                        ktorSyncClient.notifyConnectionRejected(deviceId)
-                                }
-                                ConnectionAction.BLOCK -> {
-                                    val auth =
-                                            DeviceAuth(
-                                                    deviceId = deviceId,
-                                                        deviceName = deviceName,
-                                                        token = null,
-                                                        isBlocked = true
-                                                )
-                                        syncRepository.saveOrUpdateDeviceAuth(auth)
-                                }
-                        }
+                                connectionRepository.acceptConnection(deviceId, deviceName)
+                            }
+                            ConnectionAction.REJECT -> {
+                                connectionRepository.rejectConnection(deviceId)
+                            }
+                            ConnectionAction.BLOCK -> {
+                                connectionRepository.blockDevice(deviceId, deviceName)
+                            }
+                    }
                 }
         }
 }

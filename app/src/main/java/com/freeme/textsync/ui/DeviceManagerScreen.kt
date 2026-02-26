@@ -14,6 +14,7 @@ import com.freeme.textsync.R
 import com.freeme.textsync.data.local.entity.DeviceAuth
 import com.freeme.textsync.network.DiscoveredNode
 import com.freeme.textsync.network.model.DeviceInfo
+import com.freeme.textsync.ui.event.UiEvent
 
 @Composable
 fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
@@ -23,23 +24,43 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
     val pendingRequests by viewModel.pendingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
 
-    DeviceManagerContent(
-        authorizedDevices = authorizedDevices,
-        blockedDevices = blockedDevices,
-        discoveredNodes = discoveredNodes,
-        pendingRequests = pendingRequests,
-        sentRequests = sentRequests,
-        onConnectClick = { viewModel.requestConnection(it) },
-        onCancelClick = { viewModel.cancelConnectionRequest(it) },
-        onAcceptClick = { deviceId, name ->
-            viewModel.handleConnectionRequest(deviceId, name, ConnectionAction.ALLOW)
-        },
-        onRejectClick = { deviceId, name ->
-            viewModel.handleConnectionRequest(deviceId, name, ConnectionAction.REJECT)
-        },
-        onDisconnectClick = { viewModel.disconnectDevice(it) },
-        onUnblockClick = { viewModel.unblockDevice(it) }
-    )
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // 订阅一次性 UI 事件
+    LaunchedEffect(Unit) {
+        viewModel.uiEvents.collect { event ->
+            when (event) {
+                is UiEvent.ShowSnackbar -> {
+                    snackbarHostState.showSnackbar(event.message)
+                }
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        DeviceManagerContent(
+            authorizedDevices = authorizedDevices,
+            blockedDevices = blockedDevices,
+            discoveredNodes = discoveredNodes,
+            pendingRequests = pendingRequests,
+            sentRequests = sentRequests,
+            onConnectClick = { viewModel.requestConnection(it) },
+            onCancelClick = { viewModel.cancelConnectionRequest(it) },
+            onAcceptClick = { deviceId, name ->
+                viewModel.handleConnectionRequest(deviceId, name, ConnectionAction.ALLOW)
+            },
+            onRejectClick = { deviceId, name ->
+                viewModel.handleConnectionRequest(deviceId, name, ConnectionAction.REJECT)
+            },
+            onDisconnectClick = { viewModel.disconnectDevice(it) },
+            onUnblockClick = { viewModel.unblockDevice(it) }
+        )
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
 }
 
 @Composable
