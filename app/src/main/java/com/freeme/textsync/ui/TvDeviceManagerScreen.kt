@@ -11,7 +11,9 @@ import androidx.tv.foundation.lazy.list.TvLazyColumn
 import androidx.tv.foundation.lazy.list.items
 import androidx.tv.material3.*
 import com.freeme.textsync.R
+import com.freeme.textsync.data.local.entity.DeviceAuth
 import com.freeme.textsync.network.DiscoveredNode
+import com.freeme.textsync.network.model.DeviceInfo
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -22,17 +24,40 @@ fun TvDeviceManagerScreen(viewModel: DeviceManagerViewModel) {
     val pendingRequests by viewModel.pendingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
 
+    TvDeviceManagerContent(
+        authorizedDevices = authorizedDevices,
+        blockedDevices = blockedDevices,
+        discoveredNodes = discoveredNodes,
+        pendingRequests = pendingRequests,
+        sentRequests = sentRequests,
+        onConnect = { viewModel.requestConnection(it) },
+        onCancel = { viewModel.cancelConnectionRequest(it) },
+        onAccept = { id, name -> viewModel.handleConnectionRequest(id, name, ConnectionAction.ALLOW) },
+        onReject = { id, name -> viewModel.handleConnectionRequest(id, name, ConnectionAction.REJECT) },
+        onDisconnect = { viewModel.disconnectDevice(it) },
+        onUnblock = { viewModel.unblockDevice(it) }
+    )
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun TvDeviceManagerContent(
+    authorizedDevices: List<DeviceAuth>,
+    blockedDevices: List<DeviceAuth>,
+    discoveredNodes: Set<DiscoveredNode>,
+    pendingRequests: Map<String, DeviceInfo>,
+    sentRequests: Set<String>,
+    onConnect: (DiscoveredNode) -> Unit,
+    onCancel: (String) -> Unit,
+    onAccept: (String, String) -> Unit,
+    onReject: (String, String) -> Unit,
+    onDisconnect: (String) -> Unit,
+    onUnblock: (String) -> Unit
+) {
     var showActionMenuForNode by remember { mutableStateOf<DiscoveredNode?>(null) }
 
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
-            Text(
-                text = "设备管理",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-
             if (discoveredNodes.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -85,12 +110,12 @@ fun TvDeviceManagerScreen(viewModel: DeviceManagerViewModel) {
             isBlocked = isBlocked,
             isPending = isPending,
             isWaiting = isWaiting,
-            onConnect = { viewModel.requestConnection(node) },
-            onCancel = { viewModel.cancelConnectionRequest(deviceId) },
-            onAccept = { viewModel.handleConnectionRequest(deviceId, node.name, ConnectionAction.ALLOW) },
-            onReject = { viewModel.handleConnectionRequest(deviceId, node.name, ConnectionAction.REJECT) },
-            onDisconnect = { viewModel.disconnectDevice(deviceId) },
-            onUnblock = { viewModel.unblockDevice(deviceId) },
+            onConnect = { onConnect(node) },
+            onCancel = { onCancel(deviceId) },
+            onAccept = { onAccept(deviceId, node.name) },
+            onReject = { onReject(deviceId, node.name) },
+            onDisconnect = { onDisconnect(deviceId) },
+            onUnblock = { onUnblock(deviceId) },
             onDismiss = { showActionMenuForNode = null }
         )
     }
@@ -200,4 +225,32 @@ fun TvDeviceActionMenu(
             }
         }
     )
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@androidx.compose.ui.tooling.preview.Preview(
+    showBackground = true,
+    device = "id:tv_1080p",
+    name = "Tv Device Manager Preview"
+)
+@Composable
+fun TvDeviceManagerScreenPreview() {
+    MaterialTheme {
+        TvDeviceManagerContent(
+            authorizedDevices = emptyList(),
+            blockedDevices = emptyList(),
+            discoveredNodes = setOf(
+                DiscoveredNode("192.168.1.50", 8080, "Smart TV"),
+                DiscoveredNode("192.168.1.51", 8080, "Living Room Box")
+            ),
+            pendingRequests = emptyMap(),
+            sentRequests = setOf("Smart TV"),
+            onConnect = {},
+            onCancel = {},
+            onAccept = { _, _ -> },
+            onReject = { _, _ -> },
+            onDisconnect = {},
+            onUnblock = {}
+        )
+    }
 }

@@ -31,12 +31,29 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MobileSyncScreen(viewModel: SyncViewModel) {
     val items by viewModel.activeItems.collectAsState()
-    val context = LocalContext.current
 
+    MobileSyncContent(
+        items = items,
+        onAddItem = { viewModel.addItem(it) },
+        onDeleteItem = { viewModel.deleteItem(it) },
+        onUpdateItem = { id, text -> viewModel.updateItem(id, text) },
+        onSyncItem = { viewModel.syncItem(it) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MobileSyncContent(
+    items: List<SyncItem>,
+    onAddItem: (String) -> Unit,
+    onDeleteItem: (String) -> Unit,
+    onUpdateItem: (String, String) -> Unit,
+    onSyncItem: (String) -> Unit
+) {
+    val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
     var editItem by remember { mutableStateOf<SyncItem?>(null) }
 
@@ -44,34 +61,33 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(
-                        Icons.Filled.Add,
-                            contentDescription = stringResource(R.string.add_text_desc)
-                    )
-                }
+                    Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.add_text_desc)
+                )
             }
+        }
     ) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            // 同步项目流
             if (items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.no_data),
-                            style = MaterialTheme.typography.bodyLarge
+                        style = MaterialTheme.typography.bodyLarge
                     )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(items, key = { it.id }) { item ->
                         SyncCard(
                             item = item,
-                                onCopy = { copyToClipboard(context, it) },
-                                onEdit = { editItem = it },
-                                onDelete = { viewModel.deleteItem(it) },
-                                onSync = { viewModel.syncItem(it) }
+                            onCopy = { copyToClipboard(context, it) },
+                            onEdit = { editItem = it },
+                            onDelete = { onDeleteItem(it) },
+                            onSync = { onSyncItem(it) }
                         )
                     }
                 }
@@ -82,24 +98,24 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
     if (showAddDialog) {
         InputDialog(
             title = stringResource(R.string.dialog_add_title),
-                initialText = "",
-                onConfirm = { text ->
-                    viewModel.addItem(text)
-                    showAddDialog = false
-                },
-                onDismiss = { showAddDialog = false }
+            initialText = "",
+            onConfirm = { text ->
+                onAddItem(text)
+                showAddDialog = false
+            },
+            onDismiss = { showAddDialog = false }
         )
     }
 
     editItem?.let { item ->
         InputDialog(
             title = stringResource(R.string.dialog_edit_title),
-                initialText = item.content,
-                onConfirm = { text ->
-                    viewModel.updateItem(item.id, text)
-                    editItem = null
-                },
-                onDismiss = { editItem = null }
+            initialText = item.content,
+            onConfirm = { text ->
+                onUpdateItem(item.id, text)
+                editItem = null
+            },
+            onDismiss = { editItem = null }
         )
     }
 }
@@ -256,4 +272,21 @@ private fun copyToClipboard(context: Context, text: String) {
 private fun formatTimestamp(timestamp: Long): String {
     val sdf = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault())
     return sdf.format(Date(timestamp))
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, name = "Mobile Sync Screen Preview")
+@Composable
+fun MobileSyncScreenPreview() {
+    MaterialTheme {
+        MobileSyncContent(
+            items = listOf(
+                SyncItem(id = "1", content = "Hello TextSync!", updatedAt = System.currentTimeMillis()),
+                SyncItem(id = "2", content = "Another item for preview.", updatedAt = System.currentTimeMillis() - 1000000)
+            ),
+            onAddItem = {},
+            onDeleteItem = {},
+            onUpdateItem = { _, _ -> },
+            onSyncItem = {}
+        )
+    }
 }

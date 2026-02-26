@@ -11,7 +11,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.freeme.textsync.R
+import com.freeme.textsync.data.local.entity.DeviceAuth
 import com.freeme.textsync.network.DiscoveredNode
+import com.freeme.textsync.network.model.DeviceInfo
 
 @Composable
 fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
@@ -21,13 +23,46 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
     val pendingRequests by viewModel.pendingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
 
+    DeviceManagerContent(
+        authorizedDevices = authorizedDevices,
+        blockedDevices = blockedDevices,
+        discoveredNodes = discoveredNodes,
+        pendingRequests = pendingRequests,
+        sentRequests = sentRequests,
+        onConnectClick = { viewModel.requestConnection(it) },
+        onCancelClick = { viewModel.cancelConnectionRequest(it) },
+        onAcceptClick = { deviceId, name ->
+            viewModel.handleConnectionRequest(deviceId, name, ConnectionAction.ALLOW)
+        },
+        onRejectClick = { deviceId, name ->
+            viewModel.handleConnectionRequest(deviceId, name, ConnectionAction.REJECT)
+        },
+        onDisconnectClick = { viewModel.disconnectDevice(it) },
+        onUnblockClick = { viewModel.unblockDevice(it) }
+    )
+}
+
+@Composable
+fun DeviceManagerContent(
+    authorizedDevices: List<DeviceAuth>,
+    blockedDevices: List<DeviceAuth>,
+    discoveredNodes: Set<DiscoveredNode>,
+    pendingRequests: Map<String, DeviceInfo>,
+    sentRequests: Set<String>,
+    onConnectClick: (DiscoveredNode) -> Unit,
+    onCancelClick: (String) -> Unit,
+    onAcceptClick: (String, String) -> Unit,
+    onRejectClick: (String, String) -> Unit,
+    onDisconnectClick: (String) -> Unit,
+    onUnblockClick: (String) -> Unit
+) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (discoveredNodes.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     stringResource(R.string.empty_device_list),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         } else {
@@ -35,16 +70,16 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
             val sortedNodes =
                 discoveredNodes.sortedByDescending { node ->
                     val isConnected =
-                            authorizedDevices.any {
-                                it.deviceId == node.name && it.token != null && !it.isBlocked
-                                }
-                        if (isConnected) 1 else 0
-                    }
+                        authorizedDevices.any {
+                            it.deviceId == node.name && it.token != null && !it.isBlocked
+                        }
+                    if (isConnected) 1 else 0
+                }
 
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize()
             ) {
                 items(sortedNodes, key = { it.name }) { node ->
                     val deviceId = node.name
@@ -52,34 +87,22 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
                     val isConnected =
                         authorizedDevices.any {
                             it.deviceId == deviceId && it.token != null && !it.isBlocked
-                            }
+                        }
                     val isPending = pendingRequests.containsKey(deviceId)
                     val isWaiting = sentRequests.contains(deviceId)
 
                     DeviceCard(
                         node = node,
-                            isConnected = isConnected,
-                            isBlocked = isBlocked,
-                            isPending = isPending,
-                            isWaiting = isWaiting,
-                            onConnectClick = { viewModel.requestConnection(node) },
-                            onCancelClick = { viewModel.cancelConnectionRequest(deviceId) },
-                            onAcceptClick = {
-                                viewModel.handleConnectionRequest(
-                                    deviceId,
-                                        node.name,
-                                        ConnectionAction.ALLOW
-                                )
-                            },
-                            onRejectClick = {
-                                viewModel.handleConnectionRequest(
-                                    deviceId,
-                                        node.name,
-                                        ConnectionAction.REJECT
-                                )
-                            },
-                            onDisconnectClick = { viewModel.disconnectDevice(deviceId) },
-                            onUnblockClick = { viewModel.unblockDevice(deviceId) }
+                        isConnected = isConnected,
+                        isBlocked = isBlocked,
+                        isPending = isPending,
+                        isWaiting = isWaiting,
+                        onConnectClick = { onConnectClick(node) },
+                        onCancelClick = { onCancelClick(deviceId) },
+                        onAcceptClick = { onAcceptClick(deviceId, node.name) },
+                        onRejectClick = { onRejectClick(deviceId, node.name) },
+                        onDisconnectClick = { onDisconnectClick(deviceId) },
+                        onUnblockClick = { onUnblockClick(deviceId) }
                     )
                 }
             }
@@ -214,5 +237,28 @@ fun DeviceCard(
                 }
             }
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, name = "Device Manager Preview")
+@Composable
+fun DeviceManagerScreenPreview() {
+    MaterialTheme {
+        DeviceManagerContent(
+            authorizedDevices = emptyList(),
+            blockedDevices = emptyList(),
+            discoveredNodes = setOf(
+                DiscoveredNode("192.168.1.5", 8080, "Phone 1"),
+                DiscoveredNode("192.168.1.10", 8080, "TV Box")
+            ),
+            pendingRequests = mapOf("Phone 1" to DeviceInfo("Phone 1", "User")),
+            sentRequests = setOf("TV Box"),
+            onConnectClick = {},
+            onCancelClick = {},
+            onAcceptClick = { _, _ -> },
+            onRejectClick = { _, _ -> },
+            onDisconnectClick = {},
+            onUnblockClick = {}
+        )
     }
 }

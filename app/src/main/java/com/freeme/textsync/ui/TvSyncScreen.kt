@@ -25,73 +25,33 @@ import java.util.Locale
 @Composable
 fun TvSyncScreen(viewModel: SyncViewModel) {
     val items by viewModel.activeItems.collectAsState()
-    val nodes by viewModel.discoveredNodes.collectAsState()
-    val boundPort by viewModel.boundPort.collectAsState()
-    val context = LocalContext.current
 
+    TvSyncContent(
+        items = items,
+        onDeleteItem = { viewModel.deleteItem(it) }
+    )
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun TvSyncContent(
+    items: List<SyncItem>,
+    onDeleteItem: (String) -> Unit
+) {
+    val context = LocalContext.current
     var showActionMenuForItem by remember { mutableStateOf<SyncItem?>(null) }
-    var editItem by remember { mutableStateOf<SyncItem?>(null) }
-    var showAddDialog by remember { mutableStateOf(false) }
 
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            // 列表内容
+            TvLazyColumn(
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxSize()
             ) {
-                Column {
-                    Text(
-                        text = stringResource(R.string.app_name_tv),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "v${com.freeme.textsync.BuildConfig.VERSION_NAME}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Button(onClick = { showAddDialog = true }) {
-                    Text(stringResource(R.string.btn_add))
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // State Info
-            Text(
-                text =
-                        stringResource(
-                                R.string.tv_service_format,
-                                    nodes.size,
-                                    boundPort ?: stringResource(R.string.tv_unassigned)
-                            ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Content List
-            if (items.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        stringResource(R.string.tv_empty_hint),
-                            style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-            } else {
-                TvLazyColumn(
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxSize()
-                ) {
-                    items(items, key = { it.id }) { item ->
-                        TvSyncCard(item = item, onClick = { showActionMenuForItem = item })
-                    }
+                // 仅显示同步数据列表（TV端主要用于查看与复制，不提供输入入口）
+                items(items, key = { it.id }) { item ->
+                    TvSyncCard(item = item, onClick = { showActionMenuForItem = item })
                 }
             }
         }
@@ -100,44 +60,15 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
     showActionMenuForItem?.let { item ->
         TvActionMenu(
             item = item,
-                onCopy = {
-                    copyToClipboard(context, it)
-                    showActionMenuForItem = null
-                },
-                onEdit = {
-                    editItem = item
-                    showActionMenuForItem = null
-                },
-                onDelete = {
-                    viewModel.deleteItem(item.id)
-                    showActionMenuForItem = null
-                },
-                onDismiss = { showActionMenuForItem = null }
-        )
-    }
-
-    // 复用已建立好的基础输入弹窗
-    if (showAddDialog) {
-        InputDialog(
-            title = stringResource(R.string.btn_add),
-                initialText = "",
-                onConfirm = { text ->
-                    viewModel.addItem(text)
-                    showAddDialog = false
-                },
-                onDismiss = { showAddDialog = false }
-        )
-    }
-
-    editItem?.let { item ->
-        InputDialog(
-            title = stringResource(R.string.action_edit),
-                initialText = item.content,
-                onConfirm = { text ->
-                    viewModel.updateItem(item.id, text)
-                    editItem = null
-                },
-                onDismiss = { editItem = null }
+            onCopy = {
+                copyToClipboard(context, it)
+                showActionMenuForItem = null
+            },
+            onDelete = {
+                onDeleteItem(item.id)
+                showActionMenuForItem = null
+            },
+            onDismiss = { showActionMenuForItem = null }
         )
     }
 }
@@ -168,10 +99,9 @@ fun TvSyncCard(item: SyncItem, onClick: () -> Unit) {
 @Composable
 fun TvActionMenu(
     item: SyncItem,
-        onCopy: (String) -> Unit,
-        onEdit: () -> Unit,
-        onDelete: () -> Unit,
-        onDismiss: () -> Unit
+    onCopy: (String) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit
 ) {
     /*
       在现实 Android TV 中此处理应使用原生 AlertDialog 包裹多个带 Focus 属性的 Button，
@@ -184,9 +114,6 @@ fun TvActionMenu(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onCopy(item.content) }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.tv_action_copy))
-                    }
-                    Button(onClick = { onEdit() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.action_edit))
                     }
                     Button(
                         onClick = { onDelete() },
@@ -232,58 +159,14 @@ private fun formatTimestamp(timestamp: Long): String {
 @Composable
 fun TvSyncScreenPreview() {
     MaterialTheme {
-        // 创建模拟数据供预览使用
-        val mockItems = listOf(
-            SyncItem(id = "1", content = "这是一条来自手机的测试文本，用于在 TV 端预览 UI 效果。", updatedAt = System.currentTimeMillis()),
-            SyncItem(id = "2", content = "https://www.example.com\n这是一个带有换行的较长链接示例。", updatedAt = System.currentTimeMillis() - 600000),
-            SyncItem(id = "3", content = "短消息", updatedAt = System.currentTimeMillis() - 3600000)
+        TvSyncContent(
+            items = listOf(
+                SyncItem(id = "1", content = "这是一条来自手机的测试文本，用于在 TV 端预览 UI 效果。", updatedAt = System.currentTimeMillis()),
+                SyncItem(id = "2", content = "https://www.example.com\n这是一个带有换行的较长链接示例。", updatedAt = System.currentTimeMillis() - 600000),
+                SyncItem(id = "3", content = "短消息", updatedAt = System.currentTimeMillis() - 3600000)
+            ),
+            onDeleteItem = {}
         )
-
-        // 提取一个无状态的 (Stateless) 版本以便于预览，或者构造临时的 ViewModel 状态。
-        // 由于 TvSyncScreen 强依赖 ViewModel，为了快速预览，我们可以使用假的状态变量覆盖主体内容。
-        // 更优雅的做法是将 TvSyncScreen 拆分为 Stateful 和 Stateless 两个函数。
-        // 为了目前仅预览卡片和大致布局，下面采用近似的静态结构：
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = stringResource(R.string.app_name_tv),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "v1.0.0-preview",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Button(onClick = { }) { Text(stringResource(R.string.btn_add)) }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "局域网服务运行中: 2 个节点在线，端口: 8080",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-
-                TvLazyColumn(
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(mockItems, key = { it.id }) { item ->
-                        TvSyncCard(item = item, onClick = {})
-                    }
-                }
-            }
-        }
     }
 }
 
