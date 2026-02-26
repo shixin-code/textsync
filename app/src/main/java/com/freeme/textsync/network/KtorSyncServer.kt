@@ -60,6 +60,11 @@ constructor(
                             }
 
                             routing {
+                                // 心跳检测端点，轻量响应用于节点存活检查
+                                get("/api/ping") {
+                                    call.respond(mapOf("status" to "pong"))
+                                }
+
                                 post("/api/request_connect") {
                                     try {
                                         val request = call.receive<DeviceInfo>()

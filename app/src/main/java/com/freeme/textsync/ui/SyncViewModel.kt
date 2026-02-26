@@ -85,6 +85,7 @@ constructor(
                     Log.w("SyncViewModel", "Wi-Fi 已断开，暂停发现服务...")
                     nsdDiscoveryManager.stopDiscovery()
                     nsdDiscoveryManager.stopRegistration()
+                    nsdDiscoveryManager.clearDiscoveredNodes()
                 }
                 wasConnected = isConnected
             }
