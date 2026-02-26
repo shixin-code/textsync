@@ -1,9 +1,13 @@
 package com.freeme.textsync.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -131,7 +135,21 @@ fun TvDeviceCard(
     isWaiting: Boolean,
     onClick: () -> Unit
 ) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    // 焦点态放大动画
+    var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (isFocused) 1.03f else 1f, label = "cardScale")
+
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .scale(scale)
+            .onFocusChanged { isFocused = it.isFocused }
+            .focusable(),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (isFocused) 8.dp else 2.dp
+        )
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -151,11 +169,11 @@ fun TvDeviceCard(
 
             // 状态标签
             val statusText = when {
-                isConnected -> "✅ 已连接"
-                isBlocked -> "🚫 已拉黑"
-                isWaiting -> "⏳ 等待中..."
-                isPending -> "📩 请求中"
-                else -> "未连接"
+                isConnected -> stringResource(R.string.tv_status_connected)
+                isBlocked -> stringResource(R.string.tv_status_blocked)
+                isWaiting -> stringResource(R.string.tv_status_waiting)
+                isPending -> stringResource(R.string.tv_status_pending)
+                else -> stringResource(R.string.tv_status_disconnected)
             }
             Text(
                 text = statusText,
@@ -184,36 +202,36 @@ fun TvDeviceActionMenu(
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { androidx.compose.material3.Text("设备操作: ${node.name}") },
+        title = { androidx.compose.material3.Text(stringResource(R.string.tv_device_action_title, node.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     isConnected -> {
                         Button(onClick = { onDisconnect(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text("断开连接")
+                            androidx.compose.material3.Text(stringResource(R.string.tv_action_disconnect))
                         }
                     }
                     isBlocked -> {
                         Button(onClick = { onUnblock(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text("取消拉黑")
+                            androidx.compose.material3.Text(stringResource(R.string.tv_action_unblock))
                         }
                     }
                     isWaiting -> {
                         Button(onClick = { onCancel(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text("取消请求")
+                            androidx.compose.material3.Text(stringResource(R.string.tv_action_cancel_request))
                         }
                     }
                     isPending -> {
                         Button(onClick = { onAccept(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text("接受请求")
+                            androidx.compose.material3.Text(stringResource(R.string.tv_action_accept_request))
                         }
                         Button(onClick = { onReject(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text("拒绝请求")
+                            androidx.compose.material3.Text(stringResource(R.string.tv_action_reject_request))
                         }
                     }
                     else -> {
                         Button(onClick = { onConnect(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text("连接设备")
+                            androidx.compose.material3.Text(stringResource(R.string.tv_action_connect))
                         }
                     }
                 }
@@ -221,7 +239,7 @@ fun TvDeviceActionMenu(
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = onDismiss) {
-                androidx.compose.material3.Text("关闭")
+                androidx.compose.material3.Text(stringResource(R.string.tv_action_close))
             }
         }
     )

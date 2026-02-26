@@ -47,4 +47,26 @@
     <string name="action_disconnect">断开连接</string>
     <string name="action_unblock">解除拉黑</string>
     <string name="empty_device_list">暂无设备</string>
+
+    <!-- TV Device Manager -->
+    <string name="tv_status_connected">✅ 已连接</string>
+    <string name="tv_status_blocked">🚫 已拉黑</string>
+    <string name="tv_status_waiting">⏳ 等待中…</string>
+    <string name="tv_status_pending">📩 请求中</string>
+    <string name="tv_status_disconnected">未连接</string>
+    <string name="tv_device_action_title">设备操作: %s</string>
+    <string name="tv_action_disconnect">断开连接</string>
+    <string name="tv_action_unblock">取消拉黑</string>
+    <string name="tv_action_cancel_request">取消请求</string>
+    <string name="tv_action_accept_request">接受请求</string>
+    <string name="tv_action_reject_request">拒绝请求</string>
+    <string name="tv_action_connect">连接设备</string>
+    <string name="tv_action_close">关闭</string>
+
+    <!-- Navigation -->
+    <string name="nav_data_sync">数据同步</string>
+    <string name="nav_device_manager">设备管理</string>
+    <string name="nav_switch_to_mobile">切回手机版</string>
+    <string name="nav_data">数据</string>
+    <string name="nav_devices">设备</string>
 </resources>
