@@ -1,6 +1,7 @@
 package com.freeme.textsync
 
 import android.app.UiModeManager
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
 import android.widget.Toast
@@ -13,10 +14,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,7 +34,6 @@ import com.freeme.textsync.ui.SyncViewModel
 import com.freeme.textsync.ui.TvDeviceManagerScreen
 import com.freeme.textsync.ui.TvSyncScreen
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.ModalNavigationDrawer
 import androidx.tv.material3.Button as TvButton
 import androidx.tv.material3.Text as TvText
 import androidx.tv.material3.Surface as TvSurface
@@ -48,10 +50,28 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val uiModeManager = getSystemService(UI_MODE_SERVICE) as UiModeManager
-        val isTv = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        val initialIsTv = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         setContent {
+            var isTvMode by rememberSaveable { mutableStateOf(initialIsTv) }
+
+            // 处理横竖屏切换（仅在非原生TV设备上处理）
+            LaunchedEffect(isTvMode) {
+                if (!initialIsTv) {
+                    requestedOrientation = if (isTvMode) {
+                        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                    } else {
+                        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                }
+            }
+
             MaterialTheme {
-                MainContent(isTv, viewModel, deviceManagerViewModel)
+                MainContent(
+                    isTv = isTvMode,
+                    viewModel = viewModel,
+                    deviceManagerViewModel = deviceManagerViewModel,
+                    onToggleMode = { isTvMode = !isTvMode }
+                )
             }
         }
     }
@@ -59,7 +79,7 @@ class MainActivity : AppCompatActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.tv.material3.ExperimentalTvMaterial3Api::class)
 @Composable
-fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel: DeviceManagerViewModel) {
+fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel: DeviceManagerViewModel, onToggleMode: () -> Unit = {}) {
     val isNetworkAvailable by viewModel.isNetworkAvailable.collectAsState()
     val localIp by viewModel.localIp.collectAsState()
     val boundPort by viewModel.boundPort.collectAsState()
@@ -87,6 +107,7 @@ fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel:
             val newLocale = if (isCurrentChinese) "en" else "zh-CN"
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(newLocale))
         },
+        onToggleMode = onToggleMode,
         dataContent = {
             if (isTv) TvSyncScreen(viewModel = viewModel)
             else MobileSyncScreen(viewModel = viewModel)
@@ -109,62 +130,73 @@ fun MainContentUI(
     onBroadcastOnline: () -> Unit,
     onSyncAll: () -> Unit,
     onSwitchLanguage: () -> Unit,
+    onToggleMode: () -> Unit = {},
     dataContent: @Composable () -> Unit,
     deviceContent: @Composable () -> Unit
 ) {
     var currentTab by remember { mutableStateOf(0) }
 
     if (isTv) {
-        // TV 布局：使用侧边导航栏 (ModalNavigationDrawer)
-        ModalNavigationDrawer(
-            drawerContent = {
-                Column(
-                    Modifier
-                        .fillMaxHeight()
-                        .width(260.dp)
-                        .background(
-                            androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
-                            shape = androidx.tv.material3.MaterialTheme.shapes.large
+        // TV 布局：使用自定义横向 Row 布局（左侧导航 + 右侧内容）以兼容触摸与焦点
+        Row(modifier = Modifier.fillMaxSize()) {
+            // 左侧边栏
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .width(260.dp)
+                    .background(
+                        androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f)
+                    )
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TvDrawerHeader(
+                    isNetworkAvailable = isNetworkAvailable,
+                    localIp = localIp,
+                    boundPort = boundPort
+                )
+
+                androidx.compose.material3.HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    color = androidx.tv.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+                )
+
+                NavigationDrawerItem(
+                    label = { Text("数据同步") },
+                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    selected = currentTab == 0,
+                    onClick = { currentTab = 0 },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                NavigationDrawerItem(
+                    label = { Text("设备管理") },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    selected = currentTab == 1,
+                    onClick = { currentTab = 1 },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (BuildConfig.DEBUG) {
+                    Spacer(Modifier.weight(1f))
+                    NavigationDrawerItem(
+                        label = { Text("切回手机版") },
+                        icon = { Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                        selected = false,
+                        onClick = onToggleMode,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = NavigationDrawerItemDefaults.colors(
+                            unselectedContainerColor = MaterialTheme.colorScheme.errorContainer,
+                            unselectedTextColor = MaterialTheme.colorScheme.onErrorContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onErrorContainer
                         )
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    TvDrawerHeader(
-                        isNetworkAvailable = isNetworkAvailable,
-                        localIp = localIp,
-                        boundPort = boundPort
                     )
-
-                    androidx.compose.material3.HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = androidx.tv.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
-                    )
-
-                    TvButton(
-                        onClick = { currentTab = 0 },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(12.dp))
-                            TvText("数据同步")
-                        }
-                    }
-                    TvButton(
-                        onClick = { currentTab = 1 },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(12.dp))
-                            TvText("设备管理")
-                        }
-                    }
                 }
             }
-        ) {
-            TvSurface(
-                modifier = Modifier.fillMaxSize()
+
+            // 右侧内容区
+            Surface(
+                modifier = Modifier.fillMaxSize().weight(1f),
+                color = androidx.tv.material3.MaterialTheme.colorScheme.background
             ) {
                 if (currentTab == 0) dataContent()
                 else deviceContent()
@@ -181,7 +213,8 @@ fun MainContentUI(
                     currentLangName = currentLangName,
                     onBroadcastOnline = onBroadcastOnline,
                     onSyncAll = onSyncAll,
-                    onSwitchLanguage = onSwitchLanguage
+                    onSwitchLanguage = onSwitchLanguage,
+                    onToggleMode = onToggleMode
                 )
             },
             bottomBar = {
@@ -313,7 +346,8 @@ fun MainTopAppBar(
     currentLangName: String,
     onBroadcastOnline: () -> Unit,
     onSyncAll: () -> Unit,
-    onSwitchLanguage: () -> Unit
+    onSwitchLanguage: () -> Unit,
+    onToggleMode: () -> Unit = {}
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -361,6 +395,16 @@ fun MainTopAppBar(
                             showMenu = false
                         }
                     )
+                    if (BuildConfig.DEBUG) {
+                        androidx.compose.material3.HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Debug: 切换至 TV 模式") },
+                            onClick = {
+                                onToggleMode()
+                                showMenu = false
+                            }
+                        )
+                    }
                 }
             }
         }

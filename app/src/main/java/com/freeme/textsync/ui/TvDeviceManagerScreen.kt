@@ -7,9 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.tv.foundation.lazy.list.TvLazyColumn
-import androidx.tv.foundation.lazy.list.items
-import androidx.tv.material3.*
+import androidx.compose.material3.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.freeme.textsync.R
 import com.freeme.textsync.data.local.entity.DeviceAuth
 import com.freeme.textsync.network.DiscoveredNode
@@ -71,7 +72,7 @@ fun TvDeviceManagerContent(
                     if (isConnected) 1 else 0
                 }
 
-                TvLazyColumn(
+                LazyColumn(
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()
@@ -121,7 +122,6 @@ fun TvDeviceManagerContent(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun TvDeviceCard(
     node: DiscoveredNode,
