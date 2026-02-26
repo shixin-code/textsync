@@ -134,7 +134,7 @@ fun MainContentUI(
     dataContent: @Composable () -> Unit,
     deviceContent: @Composable () -> Unit
 ) {
-    var currentTab by remember { mutableStateOf(0) }
+    var currentTab by rememberSaveable { mutableStateOf(0) }
 
     if (isTv) {
         // TV 布局：使用自定义横向 Row 布局（左侧导航 + 右侧内容）以兼容触摸与焦点
@@ -349,7 +349,7 @@ fun MainTopAppBar(
     onSwitchLanguage: () -> Unit,
     onToggleMode: () -> Unit = {}
 ) {
-    var showMenu by remember { mutableStateOf(false) }
+    var showMenu by rememberSaveable { mutableStateOf(false) }
 
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer,

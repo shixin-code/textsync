@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +55,7 @@ fun MobileSyncContent(
     onSyncItem: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var editItem by remember { mutableStateOf<SyncItem?>(null) }
 
     Scaffold(
@@ -240,7 +241,7 @@ fun InputDialog(
         onConfirm: (String) -> Unit,
         onDismiss: () -> Unit
 ) {
-    var text by remember { mutableStateOf(initialText) }
+    var text by rememberSaveable { mutableStateOf(initialText) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
