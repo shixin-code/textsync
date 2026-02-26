@@ -222,3 +222,83 @@ private fun formatTimestamp(timestamp: Long): String {
     val sdf = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault())
     return sdf.format(Date(timestamp))
 }
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@androidx.compose.ui.tooling.preview.Preview(
+    showBackground = true,
+    device = "id:tv_1080p", // 使用 TV 设备的预览尺寸
+    name = "TvSyncScreen Preview"
+)
+@Composable
+fun TvSyncScreenPreview() {
+    MaterialTheme {
+        // 创建模拟数据供预览使用
+        val mockItems = listOf(
+            SyncItem(id = "1", content = "这是一条来自手机的测试文本，用于在 TV 端预览 UI 效果。", updatedAt = System.currentTimeMillis()),
+            SyncItem(id = "2", content = "https://www.example.com\n这是一个带有换行的较长链接示例。", updatedAt = System.currentTimeMillis() - 600000),
+            SyncItem(id = "3", content = "短消息", updatedAt = System.currentTimeMillis() - 3600000)
+        )
+
+        // 提取一个无状态的 (Stateless) 版本以便于预览，或者构造临时的 ViewModel 状态。
+        // 由于 TvSyncScreen 强依赖 ViewModel，为了快速预览，我们可以使用假的状态变量覆盖主体内容。
+        // 更优雅的做法是将 TvSyncScreen 拆分为 Stateful 和 Stateless 两个函数。
+        // 为了目前仅预览卡片和大致布局，下面采用近似的静态结构：
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name_tv),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "v1.0.0-preview",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Button(onClick = { }) { Text(stringResource(R.string.btn_add)) }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "局域网服务运行中: 2 个节点在线，端口: 8080",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+
+                TvLazyColumn(
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(mockItems, key = { it.id }) { item ->
+                        TvSyncCard(item = item, onClick = {})
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun TvSyncCardPreview() {
+    MaterialTheme {
+        TvSyncCard(
+            item = SyncItem(
+                id = "0",
+                content = "这是一个独立的 TV 卡片预览样本。",
+                updatedAt = System.currentTimeMillis()
+            ),
+            onClick = {}
+        )
+    }
+}

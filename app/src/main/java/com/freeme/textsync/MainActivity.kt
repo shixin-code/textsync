@@ -28,7 +28,13 @@ import com.freeme.textsync.ui.DeviceManagerScreen
 import com.freeme.textsync.ui.DeviceManagerViewModel
 import com.freeme.textsync.ui.MobileSyncScreen
 import com.freeme.textsync.ui.SyncViewModel
+import com.freeme.textsync.ui.TvDeviceManagerScreen
 import com.freeme.textsync.ui.TvSyncScreen
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.ModalNavigationDrawer
+import androidx.tv.material3.Button as TvButton
+import androidx.tv.material3.Text as TvText
+import androidx.tv.material3.Surface as TvSurface
 import androidx.compose.ui.tooling.preview.Preview
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -51,10 +57,9 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.tv.material3.ExperimentalTvMaterial3Api::class)
 @Composable
 fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel: DeviceManagerViewModel) {
-    var currentTab by remember { mutableStateOf(0) }
     val isNetworkAvailable by viewModel.isNetworkAvailable.collectAsState()
     val localIp by viewModel.localIp.collectAsState()
     val boundPort by viewModel.boundPort.collectAsState()
@@ -64,31 +69,122 @@ fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel:
     val isCurrentChinese = currentLocale?.language == "zh"
     val currentLangName = if (isCurrentChinese) stringResource(R.string.lang_chinese) else stringResource(R.string.lang_english)
 
-    Scaffold(
-        topBar = {
-            if (!isTv) {
+    MainContentUI(
+        isTv = isTv,
+        isNetworkAvailable = isNetworkAvailable,
+        localIp = localIp,
+        boundPort = boundPort,
+        currentLangName = currentLangName,
+        onBroadcastOnline = {
+            viewModel.broadcastOnline()
+            Toast.makeText(context, R.string.toast_broadcast_done, Toast.LENGTH_SHORT).show()
+        },
+        onSyncAll = {
+            viewModel.syncAllItems()
+            Toast.makeText(context, R.string.toast_sync_all_done, Toast.LENGTH_SHORT).show()
+        },
+        onSwitchLanguage = {
+            val newLocale = if (isCurrentChinese) "en" else "zh-CN"
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(newLocale))
+        },
+        dataContent = {
+            if (isTv) TvSyncScreen(viewModel = viewModel)
+            else MobileSyncScreen(viewModel = viewModel)
+        },
+        deviceContent = {
+            if (isTv) TvDeviceManagerScreen(viewModel = deviceManagerViewModel)
+            else DeviceManagerScreen(viewModel = deviceManagerViewModel)
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.tv.material3.ExperimentalTvMaterial3Api::class)
+@Composable
+fun MainContentUI(
+    isTv: Boolean,
+    isNetworkAvailable: Boolean,
+    localIp: String?,
+    boundPort: Int?,
+    currentLangName: String,
+    onBroadcastOnline: () -> Unit,
+    onSyncAll: () -> Unit,
+    onSwitchLanguage: () -> Unit,
+    dataContent: @Composable () -> Unit,
+    deviceContent: @Composable () -> Unit
+) {
+    var currentTab by remember { mutableStateOf(0) }
+
+    if (isTv) {
+        // TV 布局：使用侧边导航栏 (ModalNavigationDrawer)
+        ModalNavigationDrawer(
+            drawerContent = {
+                Column(
+                    Modifier
+                        .fillMaxHeight()
+                        .width(260.dp)
+                        .background(
+                            androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
+                            shape = androidx.tv.material3.MaterialTheme.shapes.large
+                        )
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TvDrawerHeader(
+                        isNetworkAvailable = isNetworkAvailable,
+                        localIp = localIp,
+                        boundPort = boundPort
+                    )
+
+                    androidx.compose.material3.HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = androidx.tv.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+                    )
+
+                    TvButton(
+                        onClick = { currentTab = 0 },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            TvText("数据同步")
+                        }
+                    }
+                    TvButton(
+                        onClick = { currentTab = 1 },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            TvText("设备管理")
+                        }
+                    }
+                }
+            }
+        ) {
+            TvSurface(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (currentTab == 0) dataContent()
+                else deviceContent()
+            }
+        }
+    } else {
+        // 手机/平板布局：沿用底栏 Scaffold
+        Scaffold(
+            topBar = {
                 MainTopAppBar(
                     isNetworkAvailable = isNetworkAvailable,
                     localIp = localIp,
                     boundPort = boundPort,
                     currentLangName = currentLangName,
-                    onBroadcastOnline = {
-                        viewModel.broadcastOnline()
-                        Toast.makeText(context, R.string.toast_broadcast_done, Toast.LENGTH_SHORT).show()
-                    },
-                    onSyncAll = {
-                        viewModel.syncAllItems()
-                        Toast.makeText(context, R.string.toast_sync_all_done, Toast.LENGTH_SHORT).show()
-                    },
-                    onSwitchLanguage = {
-                        val newLocale = if (isCurrentChinese) "en" else "zh-CN"
-                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(newLocale))
-                    }
+                    onBroadcastOnline = onBroadcastOnline,
+                    onSyncAll = onSyncAll,
+                    onSwitchLanguage = onSwitchLanguage
                 )
-            }
-        },
-        bottomBar = {
-            if (!isTv) {
+            },
+            bottomBar = {
                 NavigationBar {
                     NavigationBarItem(
                         icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
@@ -104,16 +200,59 @@ fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel:
                     )
                 }
             }
+        ) { paddingValues ->
+            Surface(
+                modifier = Modifier.fillMaxSize().padding(paddingValues),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                if (currentTab == 0) dataContent()
+                else deviceContent()
+            }
         }
-    ) { paddingValues ->
-        Surface(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            if (isTv) TvSyncScreen(viewModel = viewModel)
-            else if (currentTab == 0) MobileSyncScreen(viewModel = viewModel)
-            else DeviceManagerScreen(viewModel = deviceManagerViewModel)
+    }
+}
+
+@OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
+@Composable
+fun TvDrawerHeader(
+    isNetworkAvailable: Boolean,
+    localIp: String?,
+    boundPort: Int?
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.padding(bottom = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            TvText(
+                text = stringResource(R.string.app_name),
+                style = androidx.tv.material3.MaterialTheme.typography.titleLarge
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            TvText(
+                text = "v${BuildConfig.VERSION_NAME}",
+                style = androidx.tv.material3.MaterialTheme.typography.labelSmall,
+                color = androidx.tv.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
         }
+        TvText(
+            text = "📺 ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            style = androidx.tv.material3.MaterialTheme.typography.labelMedium,
+            color = androidx.tv.material3.MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        val wifiStatus = if (isNetworkAvailable) stringResource(R.string.wifi_connected) else stringResource(R.string.wifi_disconnected)
+        val statusColor = if (isNetworkAvailable) androidx.tv.material3.MaterialTheme.colorScheme.primary else androidx.tv.material3.MaterialTheme.colorScheme.error
+        val combinedStatus = if (isNetworkAvailable && boundPort != null) {
+            val ipPort = if (localIp != null) " ($localIp:$boundPort)" else " ($boundPort)"
+            "$wifiStatus$ipPort"
+        } else {
+            wifiStatus
+        }
+        TvText(
+            text = combinedStatus,
+            style = androidx.tv.material3.MaterialTheme.typography.labelSmall,
+            color = statusColor
+        )
     }
 }
 
@@ -228,18 +367,60 @@ fun MainTopAppBar(
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, name = "MainActivity Mobile Preview")
 @Composable
-fun TopAppBarPreview() {
+fun MainActivityMobilePreview() {
     MaterialTheme {
-        MainTopAppBar(
+        MainContentUI(
+            isTv = false,
             isNetworkAvailable = true,
             localIp = "192.168.1.100",
             boundPort = 8080,
-            currentLangName = "English",
+            currentLangName = "简体中文",
             onBroadcastOnline = {},
             onSyncAll = {},
-            onSwitchLanguage = {}
+            onSwitchLanguage = {},
+            dataContent = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("手机端数据同步页面预览")
+                }
+            },
+            deviceContent = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("手机端设备管理页面预览")
+                }
+            }
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = "id:tv_1080p",
+    name = "MainActivity TV Preview"
+)
+@Composable
+fun MainActivityTvPreview() {
+    MaterialTheme {
+        MainContentUI(
+            isTv = true,
+            isNetworkAvailable = true,
+            localIp = "192.168.1.105",
+            boundPort = 8080,
+            currentLangName = "简体中文",
+            onBroadcastOnline = {},
+            onSyncAll = {},
+            onSwitchLanguage = {},
+            dataContent = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("TV端数据同步页面预览", color = MaterialTheme.colorScheme.onBackground)
+                }
+            },
+            deviceContent = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("TV端设备管理页面预览", color = MaterialTheme.colorScheme.onBackground)
+                }
+            }
         )
     }
 }

@@ -51,8 +51,23 @@ constructor(
     private val requestedDevices = mutableSetOf<String>()
 
     fun startListening() {
-        // 移除自动请求连接的逻辑
-        // 1. 监听本地发出的 UI 最新变化并只推送给白名单设备
+        // 1. 监听 NSD 发现的节点变化，实现白名单设备自动重连
+        CoroutineScope(Dispatchers.IO).launch {
+            nsdDiscoveryManager.discoveredNodes.collect { nodes ->
+                val authorizedDevices = syncRepository.authorizedDevices.firstOrNull() ?: emptyList()
+                val authorizedIds = authorizedDevices.map { it.deviceId }.toSet()
+
+                nodes.forEach { node ->
+                    // 如果该设备在白名单中，且目前本地没有有效的连接 Token（或需要刷新状态），则尝试“请求连接”
+                    // 实际上 requestConnection 内部已处理了“已授权则跳过”的逻辑
+                    if (node.name in authorizedIds) {
+                        requestConnection(node)
+                    }
+                }
+            }
+        }
+
+        // 2. 监听本地发出的 UI 最新变化并只推送给白名单设备
         CoroutineScope(Dispatchers.IO).launch {
             syncRepository.localChanges.collectLatest { item -> broadcastToWhitelistedNodes(item) }
         }
