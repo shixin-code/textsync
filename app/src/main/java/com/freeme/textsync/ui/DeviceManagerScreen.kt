@@ -25,7 +25,7 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
         if (discoveredNodes.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                        stringResource(R.string.empty_device_list),
+                    stringResource(R.string.empty_device_list),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -33,16 +33,16 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
         } else {
             // 已连接设备排在前面
             val sortedNodes =
-                    discoveredNodes.sortedByDescending { node ->
-                        val isConnected =
-                                authorizedDevices.any {
-                                    it.deviceId == node.name && it.token != null && !it.isBlocked
+                discoveredNodes.sortedByDescending { node ->
+                    val isConnected =
+                            authorizedDevices.any {
+                                it.deviceId == node.name && it.token != null && !it.isBlocked
                                 }
                         if (isConnected) 1 else 0
                     }
 
             LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
             ) {
@@ -50,14 +50,14 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
                     val deviceId = node.name
                     val isBlocked = blockedDevices.any { it.deviceId == deviceId }
                     val isConnected =
-                            authorizedDevices.any {
-                                it.deviceId == deviceId && it.token != null && !it.isBlocked
+                        authorizedDevices.any {
+                            it.deviceId == deviceId && it.token != null && !it.isBlocked
                             }
                     val isPending = pendingRequests.containsKey(deviceId)
                     val isWaiting = sentRequests.contains(deviceId)
 
                     DeviceCard(
-                            node = node,
+                        node = node,
                             isConnected = isConnected,
                             isBlocked = isBlocked,
                             isPending = isPending,
@@ -66,14 +66,14 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
                             onCancelClick = { viewModel.cancelConnectionRequest(deviceId) },
                             onAcceptClick = {
                                 viewModel.handleConnectionRequest(
-                                        deviceId,
+                                    deviceId,
                                         node.name,
                                         ConnectionAction.ALLOW
                                 )
                             },
                             onRejectClick = {
                                 viewModel.handleConnectionRequest(
-                                        deviceId,
+                                    deviceId,
                                         node.name,
                                         ConnectionAction.REJECT
                                 )
@@ -89,7 +89,7 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
 
 @Composable
 fun DeviceCard(
-        node: DiscoveredNode,
+    node: DiscoveredNode,
         isConnected: Boolean,
         isBlocked: Boolean,
         isPending: Boolean,
@@ -102,54 +102,54 @@ fun DeviceCard(
         onUnblockClick: () -> Unit
 ) {
     Card(
-            modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                        text = "📱 ${node.name}",
+                    text = "📱 ${node.name}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                 )
                 Text(
-                        text = "${node.ip}:${node.port}",
+                    text = "${node.ip}:${node.port}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 // 状态标签
                 when {
                     isConnected ->
-                            Text(
-                                    text = "✅ 已连接",
+                        Text(
+                                text = "✅ 已连接",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                             )
                     isBlocked ->
-                            Text(
-                                    text = "🚫 已拉黑",
+                        Text(
+                                text = "🚫 已拉黑",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error
                             )
                     isWaiting ->
-                            Text(
-                                    text = "⏳ 等待对方处理...",
+                        Text(
+                                text = "⏳ 等待对方处理...",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.tertiary
                             )
                     isPending ->
-                            Text(
-                                    text = "📩 对方请求连接",
+                        Text(
+                                text = "📩 对方请求连接",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                             )
                     else ->
-                            Text(
-                                    text = "未连接",
+                        Text(
+                                text = "未连接",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -160,55 +160,55 @@ fun DeviceCard(
             when {
                 isConnected -> {
                     TextButton(
-                            onClick = onDisconnectClick,
+                        onClick = onDisconnectClick,
                             colors =
-                                    ButtonDefaults.textButtonColors(
-                                            contentColor = MaterialTheme.colorScheme.error
+                                ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
                                     )
                     ) { Text(stringResource(R.string.action_disconnect)) }
                 }
                 isBlocked -> {
                     TextButton(
-                            onClick = onUnblockClick,
+                        onClick = onUnblockClick,
                             colors =
-                                    ButtonDefaults.textButtonColors(
-                                            contentColor = MaterialTheme.colorScheme.primary
+                                ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.primary
                                     )
                     ) { Text(stringResource(R.string.action_unblock)) }
                 }
                 isWaiting -> {
                     TextButton(
-                            onClick = onCancelClick,
+                        onClick = onCancelClick,
                             colors =
-                                    ButtonDefaults.textButtonColors(
-                                            contentColor = MaterialTheme.colorScheme.error
+                                ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
                                     )
                     ) { Text("取消") }
                 }
                 isPending -> {
                     Row {
                         TextButton(
-                                onClick = onRejectClick,
+                            onClick = onRejectClick,
                                 colors =
-                                        ButtonDefaults.textButtonColors(
-                                                contentColor = MaterialTheme.colorScheme.error
+                                    ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.error
                                         )
                         ) { Text("拒绝") }
                         TextButton(
-                                onClick = onAcceptClick,
+                            onClick = onAcceptClick,
                                 colors =
-                                        ButtonDefaults.textButtonColors(
-                                                contentColor = MaterialTheme.colorScheme.primary
+                                    ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.primary
                                         )
                         ) { Text("接收") }
                     }
                 }
                 else -> {
                     TextButton(
-                            onClick = onConnectClick,
+                        onClick = onConnectClick,
                             colors =
-                                    ButtonDefaults.textButtonColors(
-                                            contentColor = MaterialTheme.colorScheme.primary
+                                ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.primary
                                     )
                     ) { Text("连接") }
                 }

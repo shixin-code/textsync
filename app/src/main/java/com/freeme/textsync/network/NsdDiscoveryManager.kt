@@ -30,16 +30,16 @@ class NsdDiscoveryManager @Inject constructor(@ApplicationContext private val co
     // 注册本地服务，暴露给其他设备发现
     fun registerService(port: Int) {
         val serviceInfo =
-                NsdServiceInfo().apply {
-                    this.serviceName = this@NsdDiscoveryManager.serviceName
+            NsdServiceInfo().apply {
+                this.serviceName = this@NsdDiscoveryManager.serviceName
                     this.serviceType = this@NsdDiscoveryManager.serviceType
                     this.port = port
                 }
 
         registrationListener =
-                object : NsdManager.RegistrationListener {
-                    override fun onServiceRegistered(NsdServiceInfo: NsdServiceInfo) {
-                        Log.d("NsdManager", "Service registered: ${NsdServiceInfo.serviceName}")
+            object : NsdManager.RegistrationListener {
+                override fun onServiceRegistered(NsdServiceInfo: NsdServiceInfo) {
+                    Log.d("NsdManager", "Service registered: ${NsdServiceInfo.serviceName}")
                     }
 
                     override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
@@ -48,14 +48,14 @@ class NsdDiscoveryManager @Inject constructor(@ApplicationContext private val co
 
                     override fun onServiceUnregistered(arg0: NsdServiceInfo) {}
                     override fun onUnregistrationFailed(
-                            serviceInfo: NsdServiceInfo,
+                        serviceInfo: NsdServiceInfo,
                             errorCode: Int
                     ) {}
                 }
 
         try {
             nsdManager.registerService(
-                    serviceInfo,
+                serviceInfo,
                     NsdManager.PROTOCOL_DNS_SD,
                     registrationListener
             )
@@ -67,9 +67,9 @@ class NsdDiscoveryManager @Inject constructor(@ApplicationContext private val co
     // 持续监听局域网内同类应用
     fun startDiscovery() {
         discoveryListener =
-                object : NsdManager.DiscoveryListener {
-                    override fun onDiscoveryStarted(regType: String) {
-                        Log.d("NsdManager", "Service discovery started")
+            object : NsdManager.DiscoveryListener {
+                override fun onDiscoveryStarted(regType: String) {
+                    Log.d("NsdManager", "Service discovery started")
                     }
 
                     override fun onServiceFound(service: NsdServiceInfo) {
@@ -109,9 +109,9 @@ class NsdDiscoveryManager @Inject constructor(@ApplicationContext private val co
     }
 
     private fun createResolveListener() =
-            object : NsdManager.ResolveListener {
-                override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                    Log.e("NsdManager", "Resolve failed: $errorCode")
+        object : NsdManager.ResolveListener {
+            override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                Log.e("NsdManager", "Resolve failed: $errorCode")
                 }
 
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
@@ -124,7 +124,7 @@ class NsdDiscoveryManager @Inject constructor(@ApplicationContext private val co
                         // 确保数据不可变并且过滤同名的重复项
                         _discoveredNodes.update { currentSet ->
                             currentSet.filterNot { it.name == name }.toSet() +
-                                    DiscoveredNode(ip, port, name)
+                                DiscoveredNode(ip, port, name)
                         }
                     }
                 }

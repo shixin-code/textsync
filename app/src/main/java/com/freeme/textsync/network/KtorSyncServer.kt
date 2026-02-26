@@ -33,7 +33,7 @@ import kotlinx.serialization.json.Json
 class KtorSyncServer
 @Inject
 constructor(
-        private val syncRepository: SyncRepository,
+    private val syncRepository: SyncRepository,
         private val nsdDiscoveryManager: NsdDiscoveryManager
 ) {
     private var server: ApplicationEngine? = null
@@ -47,11 +47,11 @@ constructor(
 
         // CIO 引擎以端口 0 启动会自动分配可用端口
         server =
-                embeddedServer(CIO, port = 0) {
-                            install(ContentNegotiation) {
-                                json(
-                                        Json {
-                                            prettyPrint = true
+            embeddedServer(CIO, port = 0) {
+                        install(ContentNegotiation) {
+                            json(
+                                    Json {
+                                        prettyPrint = true
                                             isLenient = true
                                             ignoreUnknownKeys = true
                                         }
@@ -66,12 +66,12 @@ constructor(
 
                                         // 检查是否在黑名单
                                         val blocked =
-                                                syncRepository.blockedDevices.firstOrNull()?.any {
-                                                    it.deviceId == deviceId
+                                            syncRepository.blockedDevices.firstOrNull()?.any {
+                                                it.deviceId == deviceId
                                                 } == true
                                         if (blocked) {
                                             call.respond(
-                                                    HttpStatusCode.Forbidden,
+                                                HttpStatusCode.Forbidden,
                                                     mapOf("status" to "blocked")
                                             )
                                             return@post
@@ -79,11 +79,11 @@ constructor(
 
                                         // 检查是否已授权
                                         val authorized =
-                                                syncRepository.authorizedDevices.firstOrNull()
-                                                        ?.any { it.deviceId == deviceId } == true
+                                            syncRepository.authorizedDevices.firstOrNull()
+                                                    ?.any { it.deviceId == deviceId } == true
                                         if (authorized) {
                                             call.respond(
-                                                    HttpStatusCode.OK,
+                                                HttpStatusCode.OK,
                                                     mapOf("status" to "already_authorized")
                                             )
                                             return@post
@@ -95,17 +95,17 @@ constructor(
                                         }
 
                                         call.respond(
-                                                HttpStatusCode.Accepted,
+                                            HttpStatusCode.Accepted,
                                                 mapOf("status" to "pending")
                                         )
                                     } catch (e: Exception) {
                                         Log.e(
-                                                "KtorSyncServer",
+                                            "KtorSyncServer",
                                                 "Route /api/request_connect error",
                                                 e
                                         )
                                         call.respond(
-                                                HttpStatusCode.BadRequest,
+                                            HttpStatusCode.BadRequest,
                                                 mapOf("status" to "error", "message" to e.message)
                                         )
                                     }
@@ -118,9 +118,9 @@ constructor(
                                         val token = call.request.header("X-Auth-Token")
                                         if (token.isNullOrBlank()) {
                                             call.respond(
-                                                    HttpStatusCode.BadRequest,
+                                                HttpStatusCode.BadRequest,
                                                     mapOf(
-                                                            "status" to "error",
+                                                        "status" to "error",
                                                             "message" to "missing token"
                                                     )
                                             )
@@ -128,28 +128,28 @@ constructor(
                                         }
 
                                         Log.d(
-                                                "KtorSyncServer",
+                                            "KtorSyncServer",
                                                 "收到对方 [${request.deviceName}] 的连接确认，token=$token"
                                         )
                                         syncRepository.saveOrUpdateDeviceAuth(
-                                                com.freeme.textsync.data.local.entity.DeviceAuth(
-                                                        deviceId = request.deviceId,
+                                            com.freeme.textsync.data.local.entity.DeviceAuth(
+                                                    deviceId = request.deviceId,
                                                         deviceName = request.deviceName,
                                                         token = token
                                                 )
                                         )
                                         call.respond(
-                                                HttpStatusCode.OK,
+                                            HttpStatusCode.OK,
                                                 mapOf("status" to "accepted")
                                         )
                                     } catch (e: Exception) {
                                         Log.e(
-                                                "KtorSyncServer",
+                                            "KtorSyncServer",
                                                 "Route /api/connection_accepted error",
                                                 e
                                         )
                                         call.respond(
-                                                HttpStatusCode.BadRequest,
+                                            HttpStatusCode.BadRequest,
                                                 mapOf("status" to "error", "message" to e.message)
                                         )
                                     }
@@ -160,22 +160,22 @@ constructor(
                                     try {
                                         val request = call.receive<DeviceInfo>()
                                         Log.d(
-                                                "KtorSyncServer",
+                                            "KtorSyncServer",
                                                 "设备 [${request.deviceName}] 取消了连接请求"
                                         )
                                         syncRepository.removePendingRequest(request.deviceId)
                                         call.respond(
-                                                HttpStatusCode.OK,
+                                            HttpStatusCode.OK,
                                                 mapOf("status" to "cancelled")
                                         )
                                     } catch (e: Exception) {
                                         Log.e(
-                                                "KtorSyncServer",
+                                            "KtorSyncServer",
                                                 "Route /api/cancel_connect error",
                                                 e
                                         )
                                         call.respond(
-                                                HttpStatusCode.BadRequest,
+                                            HttpStatusCode.BadRequest,
                                                 mapOf("status" to "error", "message" to e.message)
                                         )
                                     }
@@ -188,17 +188,17 @@ constructor(
                                         Log.d("KtorSyncServer", "设备 [${request.deviceName}] 拒绝了连接")
                                         syncRepository.removeSentRequest(request.deviceId)
                                         call.respond(
-                                                HttpStatusCode.OK,
+                                            HttpStatusCode.OK,
                                                 mapOf("status" to "rejected")
                                         )
                                     } catch (e: Exception) {
                                         Log.e(
-                                                "KtorSyncServer",
+                                            "KtorSyncServer",
                                                 "Route /api/connection_rejected error",
                                                 e
                                         )
                                         call.respond(
-                                                HttpStatusCode.BadRequest,
+                                            HttpStatusCode.BadRequest,
                                                 mapOf("status" to "error", "message" to e.message)
                                         )
                                     }
@@ -211,13 +211,13 @@ constructor(
                                         Log.d("KtorSyncServer", "设备 [${request.deviceName}] 断开了连接")
                                         syncRepository.deleteDeviceAuth(request.deviceId)
                                         call.respond(
-                                                HttpStatusCode.OK,
+                                            HttpStatusCode.OK,
                                                 mapOf("status" to "disconnected")
                                         )
                                     } catch (e: Exception) {
                                         Log.e("KtorSyncServer", "Route /api/disconnect error", e)
                                         call.respond(
-                                                HttpStatusCode.BadRequest,
+                                            HttpStatusCode.BadRequest,
                                                 mapOf("status" to "error", "message" to e.message)
                                         )
                                     }
@@ -226,29 +226,29 @@ constructor(
                                 get("/api/check_status/{deviceId}") {
                                     try {
                                         val deviceId =
-                                                call.parameters["deviceId"]
-                                                        ?: return@get call.respond(
-                                                                HttpStatusCode.BadRequest
+                                            call.parameters["deviceId"]
+                                                    ?: return@get call.respond(
+                                                            HttpStatusCode.BadRequest
                                                         )
 
                                         val blocked =
-                                                syncRepository.blockedDevices.firstOrNull()?.any {
-                                                    it.deviceId == deviceId
+                                            syncRepository.blockedDevices.firstOrNull()?.any {
+                                                it.deviceId == deviceId
                                                 } == true
                                         if (blocked) {
                                             call.respond(
-                                                    HttpStatusCode.Forbidden,
+                                                HttpStatusCode.Forbidden,
                                                     mapOf("status" to "blocked")
                                             )
                                             return@get
                                         }
 
                                         val authDevice =
-                                                syncRepository.authorizedDevices.firstOrNull()
-                                                        ?.find { it.deviceId == deviceId }
+                                            syncRepository.authorizedDevices.firstOrNull()
+                                                    ?.find { it.deviceId == deviceId }
                                         if (authDevice != null && authDevice.token != null) {
                                             call.respond(
-                                                    HttpStatusCode.OK,
+                                                HttpStatusCode.OK,
                                                     mapOf("token" to authDevice.token)
                                             )
                                             return@get
@@ -256,20 +256,20 @@ constructor(
 
                                         if (syncRepository.hasPendingRequest(deviceId)) {
                                             call.respond(
-                                                    HttpStatusCode.Accepted,
+                                                HttpStatusCode.Accepted,
                                                     mapOf("status" to "waiting")
                                             )
                                             return@get
                                         }
 
                                         call.respond(
-                                                HttpStatusCode.Forbidden,
+                                            HttpStatusCode.Forbidden,
                                                 mapOf("status" to "rejected")
                                         )
                                     } catch (e: Exception) {
                                         Log.e("KtorSyncServer", "Route /api/check_status error", e)
                                         call.respond(
-                                                HttpStatusCode.BadRequest,
+                                            HttpStatusCode.BadRequest,
                                                 mapOf("status" to "error", "message" to e.message)
                                         )
                                     }
@@ -278,16 +278,16 @@ constructor(
                                 post("/api/sync") {
                                     try {
                                         val token =
-                                                call.request
-                                                        .header("Authorization")
+                                            call.request
+                                                    .header("Authorization")
                                                         ?.removePrefix("Bearer ")
                                         val isAuthorized =
-                                                syncRepository.authorizedDevices.firstOrNull()
-                                                        ?.any { it.token == token } == true
+                                            syncRepository.authorizedDevices.firstOrNull()
+                                                    ?.any { it.token == token } == true
 
                                         if (!isAuthorized) {
                                             call.respond(
-                                                    HttpStatusCode.Unauthorized,
+                                                HttpStatusCode.Unauthorized,
                                                     mapOf("error" to "Unauthorized device")
                                             )
                                             return@post
@@ -301,7 +301,7 @@ constructor(
                                     } catch (e: Exception) {
                                         Log.e("KtorSyncServer", "Route /api/sync error", e)
                                         call.respond(
-                                                mapOf("status" to "error", "message" to e.message)
+                                            mapOf("status" to "error", "message" to e.message)
                                         )
                                     }
                                 }
@@ -317,7 +317,7 @@ constructor(
                     _boundPort.value = resolvedPort
                     nsdDiscoveryManager.registerService(resolvedPort)
                     Log.d(
-                            "KtorSyncServer",
+                        "KtorSyncServer",
                             "Server started on port $resolvedPort and registered to NSD"
                     )
                 } else {

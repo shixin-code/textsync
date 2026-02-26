@@ -20,7 +20,7 @@ object DatabaseModule {
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
         return Room.databaseBuilder(context, AppDatabase::class.java, "textsync_database")
-                .fallbackToDestructiveMigration()
+            .fallbackToDestructiveMigration()
                 .build()
     }
 

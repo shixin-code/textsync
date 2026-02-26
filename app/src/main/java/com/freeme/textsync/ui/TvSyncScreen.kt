@@ -37,18 +37,18 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
             // Header
             Row(
-                    modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
                     Text(
-                            text = stringResource(R.string.app_name_tv),
+                        text = stringResource(R.string.app_name_tv),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                            text = "v${com.freeme.textsync.BuildConfig.VERSION_NAME}",
+                        text = "v${com.freeme.textsync.BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -63,9 +63,9 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
 
             // State Info
             Text(
-                    text =
-                            stringResource(
-                                    R.string.tv_service_format,
+                text =
+                        stringResource(
+                                R.string.tv_service_format,
                                     nodes.size,
                                     boundPort ?: stringResource(R.string.tv_unassigned)
                             ),
@@ -79,13 +79,13 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
             if (items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                            stringResource(R.string.tv_empty_hint),
+                        stringResource(R.string.tv_empty_hint),
                             style = MaterialTheme.typography.bodyLarge
                     )
                 }
             } else {
                 TvLazyColumn(
-                        contentPadding = PaddingValues(bottom = 24.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxSize()
                 ) {
@@ -99,7 +99,7 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
 
     showActionMenuForItem?.let { item ->
         TvActionMenu(
-                item = item,
+            item = item,
                 onCopy = {
                     copyToClipboard(context, it)
                     showActionMenuForItem = null
@@ -119,7 +119,7 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
     // 复用已建立好的基础输入弹窗
     if (showAddDialog) {
         InputDialog(
-                title = stringResource(R.string.btn_add),
+            title = stringResource(R.string.btn_add),
                 initialText = "",
                 onConfirm = { text ->
                     viewModel.addItem(text)
@@ -131,7 +131,7 @@ fun TvSyncScreen(viewModel: SyncViewModel) {
 
     editItem?.let { item ->
         InputDialog(
-                title = stringResource(R.string.action_edit),
+            title = stringResource(R.string.action_edit),
                 initialText = item.content,
                 onConfirm = { text ->
                     viewModel.updateItem(item.id, text)
@@ -148,14 +148,14 @@ fun TvSyncCard(item: SyncItem, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                    text = item.content,
+                text = item.content,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                    text = formatTimestamp(item.updatedAt),
+                text = formatTimestamp(item.updatedAt),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -167,7 +167,7 @@ fun TvSyncCard(item: SyncItem, onClick: () -> Unit) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun TvActionMenu(
-        item: SyncItem,
+    item: SyncItem,
         onCopy: (String) -> Unit,
         onEdit: () -> Unit,
         onDelete: () -> Unit,
@@ -178,7 +178,7 @@ fun TvActionMenu(
       为了复用演示方便，使用基于 Phone Compose 改造的对话框表示。
     */
     androidx.compose.material3.AlertDialog(
-            onDismissRequest = onDismiss,
+        onDismissRequest = onDismiss,
             title = { androidx.compose.material3.Text(stringResource(R.string.tv_menu_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,15 +189,15 @@ fun TvActionMenu(
                         Text(stringResource(R.string.action_edit))
                     }
                     Button(
-                            onClick = { onDelete() },
+                        onClick = { onDelete() },
                             modifier = Modifier.fillMaxWidth(),
                             colors =
-                                    ButtonDefaults.colors(
-                                            containerColor = MaterialTheme.colorScheme.error
+                                ButtonDefaults.colors(
+                                        containerColor = MaterialTheme.colorScheme.error
                                     )
                     ) {
                         Text(
-                                stringResource(R.string.action_delete),
+                            stringResource(R.string.action_delete),
                                 color = MaterialTheme.colorScheme.onError
                         )
                     }

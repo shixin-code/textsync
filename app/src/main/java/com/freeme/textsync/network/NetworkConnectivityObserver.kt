@@ -20,7 +20,7 @@ class NetworkConnectivityObserver
 constructor(@ApplicationContext private val context: Context) {
 
     private val connectivityManager =
-            context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
@@ -32,14 +32,14 @@ constructor(@ApplicationContext private val context: Context) {
         _isConnected.value = checkCurrentConnectivity()
 
         val request =
-                NetworkRequest.Builder()
-                        .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                         .build()
 
         networkCallback =
-                object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) {
-                        Log.d("ConnectivityObserver", "WiFi 网络已连接")
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    Log.d("ConnectivityObserver", "WiFi 网络已连接")
                         _isConnected.value = true
                     }
 
@@ -49,11 +49,11 @@ constructor(@ApplicationContext private val context: Context) {
                     }
 
                     override fun onCapabilitiesChanged(
-                            network: Network,
+                        network: Network,
                             networkCapabilities: NetworkCapabilities
                     ) {
                         val hasWifi =
-                                networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                            networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
                         _isConnected.value = hasWifi
                     }
                 }

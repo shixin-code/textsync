@@ -1,0 +1,29 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+continuation_indent_size = 4
+trim_trailing_whitespace = true
+max_line_length = 200
+
+[*.{kt,kts}]
+indent_size = 4
+continuation_indent_size = 4
+kotlin_continuation_indent_size = 4
+ij_kotlin_indent_size = 4
+ij_kotlin_continuation_indent_size = 4
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+# 禁用对齐规则，它们通常会导致额外的空格
+ij_kotlin_align_multiline_parameters = false
+ij_kotlin_align_multiline_parameters_in_calls = false
+ij_kotlin_align_multiline_binary_operation = false
+ij_kotlin_align_multiline_extends_list = false
+ij_kotlin_align_multiline_method_parentheses = false
+ij_kotlin_align_multiline_stmt_parenthesis = false
+# 额外的格式化提示
+disabled_rules = continuation-indent

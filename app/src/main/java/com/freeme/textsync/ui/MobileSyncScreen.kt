@@ -41,10 +41,10 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
     var editItem by remember { mutableStateOf<SyncItem?>(null) }
 
     Scaffold(
-            floatingActionButton = {
-                FloatingActionButton(onClick = { showAddDialog = true }) {
-                    Icon(
-                            Icons.Filled.Add,
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showAddDialog = true }) {
+                Icon(
+                        Icons.Filled.Add,
                             contentDescription = stringResource(R.string.add_text_desc)
                     )
                 }
@@ -55,19 +55,19 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
             if (items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                            stringResource(R.string.no_data),
+                        stringResource(R.string.no_data),
                             style = MaterialTheme.typography.bodyLarge
                     )
                 }
             } else {
                 LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(items, key = { it.id }) { item ->
                         SyncCard(
-                                item = item,
+                            item = item,
                                 onCopy = { copyToClipboard(context, it) },
                                 onEdit = { editItem = it },
                                 onDelete = { viewModel.deleteItem(it) },
@@ -81,7 +81,7 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
 
     if (showAddDialog) {
         InputDialog(
-                title = stringResource(R.string.dialog_add_title),
+            title = stringResource(R.string.dialog_add_title),
                 initialText = "",
                 onConfirm = { text ->
                     viewModel.addItem(text)
@@ -93,7 +93,7 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
 
     editItem?.let { item ->
         InputDialog(
-                title = stringResource(R.string.dialog_edit_title),
+            title = stringResource(R.string.dialog_edit_title),
                 initialText = item.content,
                 onConfirm = { text ->
                     viewModel.updateItem(item.id, text)
@@ -107,7 +107,7 @@ fun MobileSyncScreen(viewModel: SyncViewModel) {
 /** 左滑露出操作按钮（删除 + 同步），点击按钮才执行操作。 使用 pointerInput 手势检测 + animateIntOffsetAsState 实现平滑偏移。 */
 @Composable
 fun SyncCard(
-        item: SyncItem,
+    item: SyncItem,
         onCopy: (String) -> Unit,
         onEdit: (SyncItem) -> Unit,
         onDelete: (String) -> Unit,
@@ -116,27 +116,27 @@ fun SyncCard(
     var isRevealed by remember { mutableStateOf(false) }
     val revealWidth = 120.dp
     val offsetX by
-            androidx.compose.animation.core.animateIntAsState(
-                    targetValue = if (isRevealed) -revealWidth.value.toInt() * 3 else 0,
+        androidx.compose.animation.core.animateIntAsState(
+                targetValue = if (isRevealed) -revealWidth.value.toInt() * 3 else 0,
                     label = "cardOffset"
             )
 
     Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))) {
         // 底层：操作按钮区域（右侧）
         Row(
-                modifier = Modifier.matchParentSize(),
+            modifier = Modifier.matchParentSize(),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
         ) {
             // 同步按钮
             IconButton(
-                    onClick = {
-                        onSync(item.id)
+                onClick = {
+                    onSync(item.id)
                         isRevealed = false
                     }
             ) {
                 Icon(
-                        imageVector = Icons.Default.Refresh,
+                    imageVector = Icons.Default.Refresh,
                         contentDescription = stringResource(R.string.action_sync),
                         tint = MaterialTheme.colorScheme.primary
                 )
@@ -144,13 +144,13 @@ fun SyncCard(
             Spacer(modifier = Modifier.width(4.dp))
             // 删除按钮
             IconButton(
-                    onClick = {
-                        onDelete(item.id)
+                onClick = {
+                    onDelete(item.id)
                         isRevealed = false
                     }
             ) {
                 Icon(
-                        imageVector = Icons.Default.Delete,
+                    imageVector = Icons.Default.Delete,
                         contentDescription = stringResource(R.string.action_delete),
                         tint = MaterialTheme.colorScheme.error
                 )
@@ -160,12 +160,12 @@ fun SyncCard(
 
         // 上层：主卡片内容
         Card(
-                modifier =
-                        Modifier.fillMaxWidth()
-                                .offset { IntOffset(offsetX, 0) }
+            modifier =
+                    Modifier.fillMaxWidth()
+                            .offset { IntOffset(offsetX, 0) }
                                 .pointerInput(Unit) {
                                     detectHorizontalDragGestures(
-                                            onDragEnd = { /* 保持当前状态 */},
+                                        onDragEnd = { /* 保持当前状态 */},
                                             onHorizontalDrag = { _, dragAmount ->
                                                 if (dragAmount < -10) {
                                                     isRevealed = true
@@ -186,27 +186,27 @@ fun SyncCard(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
-                        modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                            text = item.content,
+                        text = item.content,
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = { onEdit(item) }) {
                         Icon(
-                                Icons.Filled.Edit,
+                            Icons.Filled.Edit,
                                 contentDescription = stringResource(R.string.action_edit)
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                        text =
-                                stringResource(
-                                        R.string.last_sync_format,
+                    text =
+                            stringResource(
+                                    R.string.last_sync_format,
                                         formatTimestamp(item.updatedAt)
                                 ),
                         style = MaterialTheme.typography.labelSmall,
@@ -219,7 +219,7 @@ fun SyncCard(
 
 @Composable
 fun InputDialog(
-        title: String,
+    title: String,
         initialText: String,
         onConfirm: (String) -> Unit,
         onDismiss: () -> Unit
@@ -227,11 +227,11 @@ fun InputDialog(
     var text by remember { mutableStateOf(initialText) }
 
     AlertDialog(
-            onDismissRequest = onDismiss,
+        onDismissRequest = onDismiss,
             title = { Text(title) },
             text = {
                 OutlinedTextField(
-                        value = text,
+                    value = text,
                         onValueChange = { text = it },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3

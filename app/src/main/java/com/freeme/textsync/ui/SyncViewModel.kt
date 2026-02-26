@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 class SyncViewModel
 @Inject
 constructor(
-        private val syncRepository: SyncRepository,
+    private val syncRepository: SyncRepository,
         private val nsdDiscoveryManager: NsdDiscoveryManager,
         private val ktorSyncServer: KtorSyncServer,
         private val ktorSyncClient: KtorSyncClient,
@@ -32,16 +32,16 @@ constructor(
 
     // 暴露核心状态流至 Compose UI
     val activeItems: StateFlow<List<SyncItem>> =
-            syncRepository.activeItems.stateIn(
-                    viewModelScope,
+        syncRepository.activeItems.stateIn(
+                viewModelScope,
                     SharingStarted.WhileSubscribed(5000),
                     emptyList()
             )
 
     // 只暴露白名单中且在线的节点给 UI
     val discoveredNodes: StateFlow<Set<DiscoveredNode>> =
-            combine(nsdDiscoveryManager.discoveredNodes, syncRepository.authorizedDevices) {
-                            nodes,
+        combine(nsdDiscoveryManager.discoveredNodes, syncRepository.authorizedDevices) {
+                        nodes,
                             authorized ->
                         val authorizedIds = authorized.map { it.deviceId }.toSet()
                         nodes.filter { it.name in authorizedIds }.toSet()
@@ -128,7 +128,7 @@ constructor(
             val item = syncRepository.getItemById(id)
             if (item != null) {
                 syncRepository.saveOrUpdateItemLocal(
-                        item.copy(updatedAt = System.currentTimeMillis())
+                    item.copy(updatedAt = System.currentTimeMillis())
                 )
                 Log.d("SyncViewModel", "手动同步: ${item.id}")
             }

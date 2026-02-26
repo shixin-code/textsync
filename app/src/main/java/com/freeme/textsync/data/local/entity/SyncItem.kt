@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 @Entity(tableName = "sync_items")
 data class SyncItem(
-        @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
         val content: String,
         val updatedAt: Long = System.currentTimeMillis(),
         val isDeleted: Boolean = false
