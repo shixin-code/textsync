@@ -2,6 +2,7 @@ package com.freeme.textsync.network
 
 import android.util.Log
 import com.freeme.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.di.ApplicationScope
 import com.freeme.textsync.network.model.DeviceInfo
 import com.freeme.textsync.repository.SyncRepository
 import io.ktor.http.HttpStatusCode
@@ -21,7 +22,6 @@ import io.ktor.server.routing.routing
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +34,8 @@ class KtorSyncServer
 @Inject
 constructor(
     private val syncRepository: SyncRepository,
-        private val nsdDiscoveryManager: NsdDiscoveryManager
+        private val nsdDiscoveryManager: NsdDiscoveryManager,
+        @ApplicationScope private val appScope: CoroutineScope
 ) {
     private var server: ApplicationEngine? = null
 
@@ -373,7 +374,7 @@ constructor(
                         .start(wait = false)
 
         // 自动分配的端口并注册到 NSD
-        CoroutineScope(Dispatchers.IO).launch {
+        appScope.launch {
             try {
                 val resolvedPort = server?.resolvedConnectors()?.firstOrNull()?.port
                 if (resolvedPort != null && resolvedPort > 0) {

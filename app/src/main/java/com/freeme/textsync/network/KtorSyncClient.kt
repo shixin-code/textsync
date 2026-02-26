@@ -2,6 +2,7 @@ package com.freeme.textsync.network
 
 import android.util.Log
 import com.freeme.textsync.data.local.entity.SyncItem
+import com.freeme.textsync.di.ApplicationScope
 import com.freeme.textsync.repository.SyncRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -19,7 +20,6 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.firstOrNull
@@ -31,7 +31,8 @@ class KtorSyncClient
 @Inject
 constructor(
         private val nsdDiscoveryManager: NsdDiscoveryManager,
-        private val syncRepository: SyncRepository
+        private val syncRepository: SyncRepository,
+        @ApplicationScope private val appScope: CoroutineScope
 ) {
     private val client =
             HttpClient(CIO) {
@@ -65,7 +66,7 @@ constructor(
 
     fun startListening() {
         // 1. 监听 NSD 发现的节点变化，实现白名单设备自动重连 + 增量拉取补偿
-        CoroutineScope(Dispatchers.IO).launch {
+        appScope.launch {
             nsdDiscoveryManager.discoveredNodes.collect { nodes ->
                 val authorizedDevices = syncRepository.authorizedDevices.firstOrNull() ?: emptyList()
                 val authorizedIds = authorizedDevices.map { it.deviceId }.toSet()
@@ -92,7 +93,7 @@ constructor(
         }
 
         // 2. 监听本地发出的 UI 最新变化并只推送给白名单设备
-        CoroutineScope(Dispatchers.IO).launch {
+        appScope.launch {
             syncRepository.localChanges.collectLatest { item -> broadcastToWhitelistedNodes(item) }
         }
     }
@@ -248,7 +249,7 @@ constructor(
         nodes.forEach { node ->
             val targetDeviceId = node.name
             if (targetDeviceId in authorizedIds) {
-                CoroutineScope(Dispatchers.IO).launch { pushWithRetry(node, item) }
+                appScope.launch { pushWithRetry(node, item) }
             } else {
                 Log.d("KtorSyncClient", "设备 [${node.name}] 不在白名单，跳过推送")
             }
