@@ -20,4 +20,8 @@ interface SyncDao {
     suspend fun softDelete(id: String, updatedAt: Long = System.currentTimeMillis())
 
     @Query("SELECT * FROM sync_items") suspend fun getAllItemsSnapshot(): List<SyncItem>
+
+    /** 获取指定时间戳之后变更的条目（含已软删除的），用于增量拉取 */
+    @Query("SELECT * FROM sync_items WHERE updatedAt > :since ORDER BY updatedAt ASC")
+    suspend fun getItemsModifiedAfter(since: Long): List<SyncItem>
 }

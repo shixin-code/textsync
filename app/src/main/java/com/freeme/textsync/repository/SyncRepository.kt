@@ -121,4 +121,19 @@ constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthD
             _localChanges.tryEmit(deletedItem)
         }
     }
+
+    /** 获取指定时间戳之后变更的所有条目（含已删除），用于增量拉取 */
+    suspend fun getItemsModifiedAfter(since: Long): List<SyncItem> {
+        return syncDao.getItemsModifiedAfter(since)
+    }
+
+    /** 批量从网络保存条目（LWW 合并），用于批量同步 / 增量拉取 */
+    suspend fun saveOrUpdateItemsFromNetwork(items: List<SyncItem>) {
+        items.forEach { item ->
+            val oldItem = syncDao.getItemById(item.id)
+            if (oldItem == null || item.updatedAt > oldItem.updatedAt) {
+                syncDao.insertOrUpdate(item)
+            }
+        }
+    }
 }

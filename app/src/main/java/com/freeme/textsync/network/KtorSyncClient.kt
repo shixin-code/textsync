@@ -4,14 +4,18 @@ import android.util.Log
 import com.freeme.textsync.data.local.entity.SyncItem
 import com.freeme.textsync.repository.SyncRepository
 import io.ktor.client.HttpClient
+import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -50,18 +54,38 @@ constructor(
     // 记录已经发起过连接请求的设备，避免重复弹窗
     private val requestedDevices = mutableSetOf<String>()
 
+    // 待推送队列：deviceId -> 待推送的 SyncItem 列表（推送失败时入队）
+    private val pendingSyncQueue = ConcurrentHashMap<String, MutableList<SyncItem>>()
+
+    // 记录每个设备最后一次成功同步的时间戳，用于增量拉取
+    private val lastSyncTimestamps = ConcurrentHashMap<String, Long>()
+
+    // 记录已经触发过重连补偿的设备（避免同一节点反复触发）
+    private val reconnectedDevices = mutableSetOf<String>()
+
     fun startListening() {
-        // 1. 监听 NSD 发现的节点变化，实现白名单设备自动重连
+        // 1. 监听 NSD 发现的节点变化，实现白名单设备自动重连 + 增量拉取补偿
         CoroutineScope(Dispatchers.IO).launch {
             nsdDiscoveryManager.discoveredNodes.collect { nodes ->
                 val authorizedDevices = syncRepository.authorizedDevices.firstOrNull() ?: emptyList()
                 val authorizedIds = authorizedDevices.map { it.deviceId }.toSet()
 
+                // 清除已离线的设备的重连标记
+                val currentNodeNames = nodes.map { it.name }.toSet()
+                reconnectedDevices.removeAll { it !in currentNodeNames }
+
                 nodes.forEach { node ->
-                    // 如果该设备在白名单中，且目前本地没有有效的连接 Token（或需要刷新状态），则尝试“请求连接”
-                    // 实际上 requestConnection 内部已处理了“已授权则跳过”的逻辑
                     if (node.name in authorizedIds) {
                         requestConnection(node)
+
+                        // 已授权设备重新上线 → 触发一次增量拉取 + 积压重推
+                        if (node.name !in reconnectedDevices) {
+                            reconnectedDevices.add(node.name)
+                            launch {
+                                pullFromDevice(node)
+                                retryPendingItems(node)
+                            }
+                        }
                     }
                 }
             }
@@ -207,6 +231,8 @@ constructor(
         return node
     }
 
+    // ==================== 同步可靠性核心逻辑 ====================
+
     /** 只推送给已授权（白名单）的已发现节点。 */
     private suspend fun broadcastToWhitelistedNodes(item: SyncItem) {
         val nodes = nsdDiscoveryManager.discoveredNodes.value
@@ -229,7 +255,7 @@ constructor(
         }
     }
 
-    /** 带有重试的推送逻辑，此时已确认设备在白名单中。 */
+    /** 带有重试的推送逻辑。失败后条目入待推送队列，不再静默丢弃。 */
     private suspend fun pushWithRetry(node: DiscoveredNode, item: SyncItem) {
         var attempt = 0
         while (attempt < MAX_RETRY) {
@@ -260,7 +286,9 @@ constructor(
                     return
                 }
 
-                return // 成功
+                // 推送成功，更新最后同步时间戳
+                lastSyncTimestamps[targetDeviceId] = System.currentTimeMillis()
+                return
             } catch (e: Exception) {
                 attempt++
                 Log.w("KtorSyncClient", "推送至 [${node.name}] 失败 (attempt $attempt/$MAX_RETRY)", e)
@@ -269,6 +297,92 @@ constructor(
                 }
             }
         }
-        Log.e("KtorSyncClient", "推送至 [${node.name}] 达到最大重试次数，放弃本次推送")
+        // 达到最大重试次数 → 入待推送队列等待设备重连后补偿
+        Log.w("KtorSyncClient", "推送至 [${node.name}] 达到最大重试，加入待推送队列")
+        addToPendingQueue(node.name, item)
+    }
+
+    /** 将推送失败的条目加入设备对应的待推送队列 */
+    private fun addToPendingQueue(deviceId: String, item: SyncItem) {
+        val queue = pendingSyncQueue.getOrPut(deviceId) { mutableListOf() }
+        synchronized(queue) {
+            // 去重：同 ID 条目只保留 updatedAt 最新的
+            queue.removeAll { it.id == item.id }
+            queue.add(item)
+        }
+        Log.d("KtorSyncClient", "待推送队列 [$deviceId]: ${queue.size} 条积压")
+    }
+
+    /** 设备重连后，批量重推该设备的积压条目 */
+    private suspend fun retryPendingItems(node: DiscoveredNode) {
+        val deviceId = node.name
+        val queue = pendingSyncQueue[deviceId] ?: return
+        val items: List<SyncItem>
+        synchronized(queue) {
+            if (queue.isEmpty()) return
+            items = queue.toList()
+            queue.clear()
+        }
+
+        Log.d("KtorSyncClient", "设备 [$deviceId] 重连，批量重推 ${items.size} 条积压数据")
+        try {
+            val authDevice = syncRepository.getDeviceAuth(deviceId)
+            val token = authDevice?.token ?: return
+
+            val baseUrl = "http://${node.ip}:${node.port}"
+            val response = client.post("$baseUrl/api/sync/batch") {
+                header("Authorization", "Bearer $token")
+                contentType(ContentType.Application.Json)
+                setBody(items)
+            }
+
+            if (response.status.value in 200..299) {
+                Log.d("KtorSyncClient", "批量重推至 [$deviceId] 成功，共 ${items.size} 条")
+                lastSyncTimestamps[deviceId] = System.currentTimeMillis()
+            } else {
+                Log.w("KtorSyncClient", "批量重推至 [$deviceId] 失败 (HTTP ${response.status.value})，重新入队")
+                items.forEach { addToPendingQueue(deviceId, it) }
+            }
+        } catch (e: Exception) {
+            Log.e("KtorSyncClient", "批量重推至 [$deviceId] 异常，重新入队", e)
+            items.forEach { addToPendingQueue(deviceId, it) }
+        }
+    }
+
+    /** 从对方设备增量拉取数据（重连时触发） */
+    private suspend fun pullFromDevice(node: DiscoveredNode) {
+        val deviceId = node.name
+        try {
+            val authDevice = syncRepository.getDeviceAuth(deviceId)
+            val token = authDevice?.token ?: return
+
+            val since = lastSyncTimestamps[deviceId] ?: 0L
+            val baseUrl = "http://${node.ip}:${node.port}"
+
+            Log.d("KtorSyncClient", "从 [$deviceId] 增量拉取 since=$since ...")
+            val response = client.get("$baseUrl/api/sync/pull") {
+                header("Authorization", "Bearer $token")
+                parameter("since", since)
+            }
+
+            if (response.status.value == 200) {
+                val items: List<SyncItem> = response.body()
+                if (items.isNotEmpty()) {
+                    syncRepository.saveOrUpdateItemsFromNetwork(items)
+                    Log.d("KtorSyncClient", "从 [$deviceId] 拉取到 ${items.size} 条数据并合并")
+                } else {
+                    Log.d("KtorSyncClient", "从 [$deviceId] 拉取无新数据")
+                }
+                lastSyncTimestamps[deviceId] = System.currentTimeMillis()
+            } else if (response.status.value == 401) {
+                Log.w("KtorSyncClient", "拉取 [$deviceId] Token 失效")
+                syncRepository.deleteDeviceAuth(deviceId)
+            } else {
+                Log.w("KtorSyncClient", "拉取 [$deviceId] 失败 (HTTP ${response.status.value})")
+            }
+        } catch (e: Exception) {
+            Log.e("KtorSyncClient", "从 [$deviceId] 增量拉取异常", e)
+        }
     }
 }
+

@@ -305,6 +305,69 @@ constructor(
                                         )
                                     }
                                 }
+
+                                // 批量同步接口：接收 List<SyncItem>，逐条 LWW 合并
+                                post("/api/sync/batch") {
+                                    try {
+                                        val token =
+                                            call.request
+                                                    .header("Authorization")
+                                                        ?.removePrefix("Bearer ")
+                                        val isAuthorized =
+                                            syncRepository.authorizedDevices.firstOrNull()
+                                                    ?.any { it.token == token } == true
+
+                                        if (!isAuthorized) {
+                                            call.respond(
+                                                HttpStatusCode.Unauthorized,
+                                                    mapOf("error" to "Unauthorized device")
+                                            )
+                                            return@post
+                                        }
+
+                                        val items = call.receive<List<SyncItem>>()
+                                        Log.d("KtorSyncServer", "Received batch sync: ${items.size} items")
+                                        syncRepository.saveOrUpdateItemsFromNetwork(items)
+                                        call.respond(mapOf("status" to "success", "count" to items.size.toString()))
+                                    } catch (e: Exception) {
+                                        Log.e("KtorSyncServer", "Route /api/sync/batch error", e)
+                                        call.respond(
+                                            mapOf("status" to "error", "message" to e.message)
+                                        )
+                                    }
+                                }
+
+                                // 增量拉取接口：返回 updatedAt > since 的所有条目
+                                get("/api/sync/pull") {
+                                    try {
+                                        val token =
+                                            call.request
+                                                    .header("Authorization")
+                                                        ?.removePrefix("Bearer ")
+                                        val isAuthorized =
+                                            syncRepository.authorizedDevices.firstOrNull()
+                                                    ?.any { it.token == token } == true
+
+                                        if (!isAuthorized) {
+                                            call.respond(
+                                                HttpStatusCode.Unauthorized,
+                                                    mapOf("error" to "Unauthorized device")
+                                            )
+                                            return@get
+                                        }
+
+                                        val since = call.request.queryParameters["since"]?.toLongOrNull() ?: 0L
+                                        val items = syncRepository.getItemsModifiedAfter(since)
+                                        Log.d("KtorSyncServer", "Pull request since=$since, returning ${items.size} items")
+                                        call.respond(items)
+                                    } catch (e: Exception) {
+                                        Log.e("KtorSyncServer", "Route /api/sync/pull error", e)
+                                        call.respond(
+                                            HttpStatusCode.BadRequest,
+                                                mapOf("status" to "error", "message" to e.message)
+                                        )
+                                    }
+                                }
                             }
                         }
                         .start(wait = false)
