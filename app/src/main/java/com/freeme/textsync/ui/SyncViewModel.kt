@@ -52,6 +52,8 @@ constructor(
 
     val isNetworkAvailable: StateFlow<Boolean> = connectivityObserver.isConnected
 
+    val localIp: StateFlow<String?> = connectivityObserver.localIp
+
     init {
         startAllServices()
         observeNetworkChanges()

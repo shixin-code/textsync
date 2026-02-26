@@ -12,6 +12,9 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.net.NetworkInterface
+import java.util.Collections
 
 /** 监听设备网络连接状态变化。 当 WiFi 断开后重连时，通知上层自动重启 NSD 与 Server。 */
 @Singleton
@@ -24,6 +27,9 @@ constructor(@ApplicationContext private val context: Context) {
 
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
+
+    private val _localIp = MutableStateFlow<String?>(null)
+    val localIp: StateFlow<String?> = _localIp.asStateFlow()
 
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -41,11 +47,13 @@ constructor(@ApplicationContext private val context: Context) {
                 override fun onAvailable(network: Network) {
                     Log.d("ConnectivityObserver", "WiFi 网络已连接")
                         _isConnected.value = true
+                        _localIp.value = getLocalIpAddress()
                     }
 
                     override fun onLost(network: Network) {
                         Log.w("ConnectivityObserver", "WiFi 网络已断开")
                         _isConnected.value = false
+                        _localIp.value = null
                     }
 
                     override fun onCapabilitiesChanged(
@@ -77,6 +85,29 @@ constructor(@ApplicationContext private val context: Context) {
     private fun checkCurrentConnectivity(): Boolean {
         val activeNetwork = connectivityManager.activeNetwork ?: return false
         val caps = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
-        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        val isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        if (isWifi) {
+            _localIp.value = getLocalIpAddress()
+        }
+        return isWifi
+    }
+
+    private fun getLocalIpAddress(): String? {
+        try {
+            val interfaces = Collections.list(NetworkInterface.getNetworkInterfaces())
+            for (intf in interfaces) {
+                val addrs = Collections.list(intf.inetAddresses)
+                for (addr in addrs) {
+                    if (!addr.isLoopbackAddress && !addr.isLinkLocalAddress) {
+                        val sAddr = addr.hostAddress ?: ""
+                        val isIPv4 = sAddr.indexOf(':') < 0
+                        if (isIPv4 && sAddr.isNotEmpty()) return sAddr
+                    }
+                }
+            }
+        } catch (ex: Exception) {
+            Log.e("ConnectivityObserver", "Get local IP failed", ex)
+        }
+        return null
     }
 }

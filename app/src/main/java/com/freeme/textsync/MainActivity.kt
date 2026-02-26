@@ -29,6 +29,7 @@ import com.freeme.textsync.ui.DeviceManagerViewModel
 import com.freeme.textsync.ui.MobileSyncScreen
 import com.freeme.textsync.ui.SyncViewModel
 import com.freeme.textsync.ui.TvSyncScreen
+import androidx.compose.ui.tooling.preview.Preview
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -54,8 +55,8 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel: DeviceManagerViewModel) {
     var currentTab by remember { mutableStateOf(0) }
-    var showMenu by remember { mutableStateOf(false) }
     val isNetworkAvailable by viewModel.isNetworkAvailable.collectAsState()
+    val localIp by viewModel.localIp.collectAsState()
     val boundPort by viewModel.boundPort.collectAsState()
     val context = LocalContext.current
 
@@ -66,61 +67,23 @@ fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel:
     Scaffold(
         topBar = {
             if (!isTv) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            val titleId = if (currentTab == 0) R.string.app_name_mobile else R.string.title_device_manager
-                            Text(text = stringResource(titleId), style = MaterialTheme.typography.titleLarge)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                StatusIndicator(isNetworkAvailable)
-                                val wifiRes = if (isNetworkAvailable) R.string.wifi_connected else R.string.wifi_disconnected
-                                val statusColor = if (isNetworkAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                Text(text = stringResource(wifiRes), style = MaterialTheme.typography.labelMedium, color = statusColor)
-                                Text(text = "Port: ${boundPort ?: stringResource(R.string.not_started)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(text = "📱 ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            }
-                        }
+                MainTopAppBar(
+                    isNetworkAvailable = isNetworkAvailable,
+                    localIp = localIp,
+                    boundPort = boundPort,
+                    currentLangName = currentLangName,
+                    onBroadcastOnline = {
+                        viewModel.broadcastOnline()
+                        Toast.makeText(context, R.string.toast_broadcast_done, Toast.LENGTH_SHORT).show()
                     },
-                    actions = {
-                        Box {
-                            IconButton(onClick = { showMenu = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
-                            }
-                            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.menu_broadcast_online)) },
-                                    onClick = {
-                                        viewModel.broadcastOnline()
-                                        Toast.makeText(context, R.string.toast_broadcast_done, Toast.LENGTH_SHORT).show()
-                                        showMenu = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.menu_sync_all)) },
-                                    onClick = {
-                                        viewModel.syncAllItems()
-                                        Toast.makeText(context, R.string.toast_sync_all_done, Toast.LENGTH_SHORT).show()
-                                        showMenu = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.menu_switch_language, currentLangName)) },
-                                    onClick = {
-                                        val newLocale = if (isCurrentChinese) "en" else "zh-CN"
-                                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(newLocale))
-                                        showMenu = false
-                                    }
-                                )
-                            }
-                        }
+                    onSyncAll = {
+                        viewModel.syncAllItems()
+                        Toast.makeText(context, R.string.toast_sync_all_done, Toast.LENGTH_SHORT).show()
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        titleContentColor = MaterialTheme.colorScheme.primary
-                    )
+                    onSwitchLanguage = {
+                        val newLocale = if (isCurrentChinese) "en" else "zh-CN"
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(newLocale))
+                    }
                 )
             }
         },
@@ -155,11 +118,128 @@ fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel:
 }
 
 @Composable
-fun StatusIndicator(isNetworkAvailable: Boolean) {
-    Box(
-        modifier = Modifier
-            .size(8.dp)
-            .clip(CircleShape)
-            .background(if (isNetworkAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-    )
+fun TopAppBarTitleContent(
+    isNetworkAvailable: Boolean,
+    localIp: String?,
+    boundPort: Int?
+) {
+    Column(
+        modifier = Modifier.wrapContentHeight(),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        // 第一行：应用标题与版本号 (底部对齐)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleLarge
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.padding(bottom = 2.dp) // 微调使其视觉上更对齐
+            )
+        }
+        // 第二行：设备型号
+        Text(
+            text = "📱 ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        // 第三行：网络状态与 IP:Port
+        val wifiStatus = if (isNetworkAvailable) stringResource(R.string.wifi_connected) else stringResource(R.string.wifi_disconnected)
+        val statusColor = if (isNetworkAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+        val combinedStatus = if (isNetworkAvailable && boundPort != null) {
+            val ipPort = if (localIp != null) " ($localIp:$boundPort)" else " ($boundPort)"
+            "$wifiStatus$ipPort"
+        } else {
+            wifiStatus
+        }
+        Text(
+            text = combinedStatus,
+            style = MaterialTheme.typography.labelSmall,
+            color = statusColor
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class) // 兼容保留，以免其它地方报错
+@Composable
+fun MainTopAppBar(
+    isNetworkAvailable: Boolean,
+    localIp: String?,
+    boundPort: Int?,
+    currentLangName: String,
+    onBroadcastOnline: () -> Unit,
+    onSyncAll: () -> Unit,
+    onSwitchLanguage: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.primary
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                TopAppBarTitleContent(
+                    isNetworkAvailable = isNetworkAvailable,
+                    localIp = localIp,
+                    boundPort = boundPort
+                )
+            }
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_broadcast_online)) },
+                        onClick = {
+                            onBroadcastOnline()
+                            showMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_sync_all)) },
+                        onClick = {
+                            onSyncAll()
+                            showMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_switch_language, currentLangName)) },
+                        onClick = {
+                            onSwitchLanguage()
+                            showMenu = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun TopAppBarPreview() {
+    MaterialTheme {
+        MainTopAppBar(
+            isNetworkAvailable = true,
+            localIp = "192.168.1.100",
+            boundPort = 8080,
+            currentLangName = "English",
+            onBroadcastOnline = {},
+            onSyncAll = {},
+            onSwitchLanguage = {}
+        )
+    }
 }
