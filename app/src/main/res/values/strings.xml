@@ -45,22 +45,35 @@
     <string name="tab_whitelist">Authorized</string>
     <string name="tab_blocklist">Blocked</string>
     <string name="action_disconnect">Disconnect</string>
+    <string name="action_unpair">Unpair</string>
     <string name="action_unblock">Unblock</string>
     <string name="empty_device_list">No devices</string>
+    <string name="section_saved">Saved</string>
+    <string name="section_available">Available Devices</string>
+    <string name="section_blocked">Blocked</string>
+    <string name="status_saved">Offline</string>
+    <string name="status_online">Online</string>
+    <string name="status_paired">Connected</string>
+    <string name="status_waiting">⏳ Pairing…</string>
+    <string name="status_pending">📩 Pair Request</string>
+    <string name="action_accept">Accept</string>
+    <string name="action_reject">Reject</string>
+    <string name="action_block">Block</string>
 
     <!-- TV Device Manager -->
-    <string name="tv_status_connected">✅ Connected</string>
+    <string name="tv_status_connected">Connected</string>
     <string name="tv_status_blocked">🚫 Blocked</string>
-    <string name="tv_status_waiting">⏳ Waiting…</string>
-    <string name="tv_status_pending">📩 Pending</string>
-    <string name="tv_status_disconnected">Not Connected</string>
+    <string name="tv_status_waiting">⏳ Pairing…</string>
+    <string name="tv_status_pending">📩 Pair Request</string>
+    <string name="tv_status_disconnected">Online</string>
+    <string name="tv_status_saved">Offline</string>
     <string name="tv_device_action_title">Device: %s</string>
-    <string name="tv_action_disconnect">Disconnect</string>
+    <string name="tv_action_disconnect">Unpair</string>
     <string name="tv_action_unblock">Unblock</string>
     <string name="tv_action_cancel_request">Cancel Request</string>
     <string name="tv_action_accept_request">Accept Request</string>
     <string name="tv_action_reject_request">Reject Request</string>
-    <string name="tv_action_connect">Connect</string>
+    <string name="tv_action_connect">Pair</string>
     <string name="tv_action_close">Close</string>
 
     <!-- Navigation -->

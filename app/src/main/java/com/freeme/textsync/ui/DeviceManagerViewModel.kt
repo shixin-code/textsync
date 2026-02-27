@@ -14,93 +14,133 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/**
+ * 已配对设备的展示数据，包含在线状态和对应的网络节点信息。
+ */
+data class PairedDeviceItem(
+    val auth: DeviceAuth,
+    val isOnline: Boolean,
+    val node: DiscoveredNode?
+)
 
 @HiltViewModel
 class DeviceManagerViewModel
 @Inject
 constructor(
     private val syncRepository: SyncRepository,
-        private val nsdDiscoveryManager: NsdDiscoveryManager,
-        private val connectionRepository: ConnectionRepository
+    private val nsdDiscoveryManager: NsdDiscoveryManager,
+    private val connectionRepository: ConnectionRepository
 ) : ViewModel() {
 
     /** 一次性 UI 事件（Snackbar 提示等） */
     val uiEvents: SharedFlow<UiEvent> = connectionRepository.uiEvents
 
-    val authorizedDevices: StateFlow<List<DeviceAuth>> =
-            syncRepository.authorizedDevices.stateIn(
-                    scope = viewModelScope,
-                        started = SharingStarted.WhileSubscribed(5000),
-                        initialValue = emptyList()
+    val discoveredNodes: StateFlow<Set<DiscoveredNode>> =
+        nsdDiscoveryManager.discoveredNodes.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
+        )
+
+    val blockedDevices: StateFlow<List<DeviceAuth>> =
+        syncRepository.blockedDevices.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    val pendingRequests: StateFlow<Map<String, DeviceInfo>> =
+        syncRepository.pendingRequestsFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyMap()
+        )
+
+    val sentRequests: StateFlow<Set<String>> =
+        syncRepository.sentRequestsFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
+        )
+
+    /** 已保存分段：已配对设备（无论在线与否），附带在线状态 */
+    val pairedDevices: StateFlow<List<PairedDeviceItem>> =
+        combine(
+            syncRepository.authorizedDevices,
+            nsdDiscoveryManager.discoveredNodes
+        ) { authDevices, nodes ->
+            authDevices.map { auth ->
+                val matchedNode = nodes.find { it.deviceId == auth.deviceId }
+                PairedDeviceItem(
+                    auth = auth,
+                    isOnline = matchedNode != null,
+                    node = matchedNode
                 )
+            }.sortedByDescending { it.isOnline } // 在线设备排前面
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
 
-        val blockedDevices: StateFlow<List<DeviceAuth>> =
-            syncRepository.blockedDevices.stateIn(
-                    scope = viewModelScope,
-                        started = SharingStarted.WhileSubscribed(5000),
-                        initialValue = emptyList()
-                )
+    /** 可用设备分段：在线但未配对且未拉黑的设备 */
+    val availableDevices: StateFlow<List<DiscoveredNode>> =
+        combine(
+            nsdDiscoveryManager.discoveredNodes,
+            syncRepository.authorizedDevices,
+            syncRepository.blockedDevices
+        ) { nodes, authDevices, blocked ->
+            val pairedIds = authDevices.map { it.deviceId }.toSet()
+            val blockedIds = blocked.map { it.deviceId }.toSet()
+            nodes.filter { it.deviceId !in pairedIds && it.deviceId !in blockedIds }
+                .sortedBy { it.name }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
 
-        val discoveredNodes: StateFlow<Set<DiscoveredNode>> =
-            nsdDiscoveryManager.discoveredNodes.stateIn(
-                    scope = viewModelScope,
-                        started = SharingStarted.WhileSubscribed(5000),
-                        initialValue = emptySet()
-                )
+    /** 发起配对请求 */
+    fun requestPairing(node: DiscoveredNode) {
+        viewModelScope.launch { connectionRepository.requestPairing(node) }
+    }
 
-        val pendingRequests: StateFlow<Map<String, DeviceInfo>> =
-            syncRepository.pendingRequestsFlow.stateIn(
-                    scope = viewModelScope,
-                        started = SharingStarted.WhileSubscribed(5000),
-                        initialValue = emptyMap()
-                )
+    /** 取消已发送的配对请求 */
+    fun cancelConnectionRequest(deviceId: String) {
+        viewModelScope.launch { connectionRepository.cancelConnectionRequest(deviceId) }
+    }
 
-        val sentRequests: StateFlow<Set<String>> =
-            syncRepository.sentRequestsFlow.stateIn(
-                    scope = viewModelScope,
-                        started = SharingStarted.WhileSubscribed(5000),
-                        initialValue = emptySet()
-                )
+    /** 取消配对（同时通知对方） */
+    fun unpairDevice(deviceId: String) {
+        viewModelScope.launch { connectionRepository.unpairDevice(deviceId) }
+    }
 
-        /** 发起连接请求 */
-        fun requestConnection(node: DiscoveredNode) {
-            viewModelScope.launch { connectionRepository.requestConnection(node) }
-        }
+    fun unblockDevice(deviceId: String) {
+        viewModelScope.launch { connectionRepository.unblockDevice(deviceId) }
+    }
 
-        /** 取消已发送的连接请求 */
-        fun cancelConnectionRequest(deviceId: String) {
-            viewModelScope.launch { connectionRepository.cancelConnectionRequest(deviceId) }
-        }
-
-        /** 断开连接（同时通知对方） */
-        fun disconnectDevice(deviceId: String) {
-            viewModelScope.launch { connectionRepository.disconnectDevice(deviceId) }
-        }
-
-        fun unblockDevice(deviceId: String) {
-            viewModelScope.launch { connectionRepository.unblockDevice(deviceId) }
-        }
-
-        /** 处理收到的连接请求 */
-        fun handleConnectionRequest(
-            deviceId: String,
-                deviceName: String,
-                action: ConnectionAction
-        ) {
-            viewModelScope.launch {
-                    when (action) {
-                            ConnectionAction.ALLOW -> {
-                                connectionRepository.acceptConnection(deviceId, deviceName)
-                            }
-                            ConnectionAction.REJECT -> {
-                                connectionRepository.rejectConnection(deviceId)
-                            }
-                            ConnectionAction.BLOCK -> {
-                                connectionRepository.blockDevice(deviceId, deviceName)
-                            }
-                    }
+    /** 处理收到的配对请求 */
+    fun handleConnectionRequest(
+        deviceId: String,
+        deviceName: String,
+        action: ConnectionAction
+    ) {
+        viewModelScope.launch {
+            when (action) {
+                ConnectionAction.ALLOW -> {
+                    connectionRepository.acceptConnection(deviceId, deviceName)
                 }
+                ConnectionAction.REJECT -> {
+                    connectionRepository.rejectConnection(deviceId)
+                }
+                ConnectionAction.BLOCK -> {
+                    connectionRepository.blockDevice(deviceId, deviceName)
+                }
+            }
         }
+    }
 }

@@ -45,22 +45,35 @@
     <string name="tab_whitelist">已授权设备</string>
     <string name="tab_blocklist">已拉黑设备</string>
     <string name="action_disconnect">断开连接</string>
+    <string name="action_unpair">取消配对</string>
     <string name="action_unblock">解除拉黑</string>
     <string name="empty_device_list">暂无设备</string>
+    <string name="section_saved">已保存</string>
+    <string name="section_available">可用设备</string>
+    <string name="section_blocked">黑名单</string>
+    <string name="status_saved">离线</string>
+    <string name="status_online">在线</string>
+    <string name="status_paired">已连接</string>
+    <string name="status_waiting">⏳ 配对中…</string>
+    <string name="status_pending">📩 请求配对</string>
+    <string name="action_accept">接受</string>
+    <string name="action_reject">拒绝</string>
+    <string name="action_block">拉黑</string>
 
     <!-- TV Device Manager -->
-    <string name="tv_status_connected">✅ 已连接</string>
+    <string name="tv_status_connected">已连接</string>
     <string name="tv_status_blocked">🚫 已拉黑</string>
-    <string name="tv_status_waiting">⏳ 等待中…</string>
-    <string name="tv_status_pending">📩 请求中</string>
-    <string name="tv_status_disconnected">未连接</string>
+    <string name="tv_status_waiting">⏳ 配对中…</string>
+    <string name="tv_status_pending">📩 请求配对</string>
+    <string name="tv_status_disconnected">在线</string>
+    <string name="tv_status_saved">离线</string>
     <string name="tv_device_action_title">设备操作: %s</string>
-    <string name="tv_action_disconnect">断开连接</string>
-    <string name="tv_action_unblock">取消拉黑</string>
+    <string name="tv_action_disconnect">取消配对</string>
+    <string name="tv_action_unblock">解除拉黑</string>
     <string name="tv_action_cancel_request">取消请求</string>
     <string name="tv_action_accept_request">接受请求</string>
     <string name="tv_action_reject_request">拒绝请求</string>
-    <string name="tv_action_connect">连接设备</string>
+    <string name="tv_action_connect">配对</string>
     <string name="tv_action_close">关闭</string>
 
     <!-- Navigation -->

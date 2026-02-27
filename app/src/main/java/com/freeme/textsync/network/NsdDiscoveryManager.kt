@@ -6,6 +6,7 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.util.Log
 import com.freeme.textsync.di.ApplicationScope
+import com.freeme.textsync.utils.DeviceUtils
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -23,7 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-data class DiscoveredNode(val ip: String, val port: Int, val name: String)
+data class DiscoveredNode(val ip: String, val port: Int, val name: String, val deviceId: String)
 
 @Singleton
 class NsdDiscoveryManager @Inject constructor(
@@ -32,7 +33,8 @@ class NsdDiscoveryManager @Inject constructor(
 ) {
     private val nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val serviceType = "_textsync._tcp."
-    private val serviceName = "${Build.MANUFACTURER} ${Build.MODEL}"
+    private val serviceName = DeviceUtils.getDeviceName()
+    private val localDeviceId by lazy { DeviceUtils.getDeviceId(context) }
 
     private val _discoveredNodes = MutableStateFlow<Set<DiscoveredNode>>(emptySet())
     val discoveredNodes: StateFlow<Set<DiscoveredNode>> = _discoveredNodes.asStateFlow()
@@ -61,6 +63,8 @@ class NsdDiscoveryManager @Inject constructor(
                 this.serviceName = this@NsdDiscoveryManager.serviceName
                 this.serviceType = this@NsdDiscoveryManager.serviceType
                 this.port = port
+                // 通过 TXT 记录广播唯一设备 ID
+                setAttribute("deviceId", localDeviceId)
             }
 
         registrationListener =
@@ -102,6 +106,7 @@ class NsdDiscoveryManager @Inject constructor(
                 override fun onServiceFound(service: NsdServiceInfo) {
                     Log.d(TAG, "Service discovery success $service")
                     if (service.serviceType == serviceType) {
+                        // 基于服务名做初步过滤（排除自身广播的服务）
                         if (service.serviceName != serviceName) {
                             try {
                                 nsdManager.resolveService(service, createResolveListener())
@@ -114,6 +119,7 @@ class NsdDiscoveryManager @Inject constructor(
 
                 override fun onServiceLost(service: NsdServiceInfo) {
                     Log.e(TAG, "service lost: $service")
+                    // 按服务名移除（丢失时无法获取 TXT 属性）
                     _discoveredNodes.update { currentSet ->
                         currentSet.filterNot { it.name == service.serviceName }.toSet()
                     }
@@ -149,12 +155,22 @@ class NsdDiscoveryManager @Inject constructor(
                 val ip = serviceInfo.host?.hostAddress
                 val port = serviceInfo.port
                 val name = serviceInfo.serviceName
+                // 从 TXT 记录中提取唯一设备 ID
+                val remoteDeviceId = serviceInfo.attributes["deviceId"]
+                    ?.let { String(it, Charsets.UTF_8) }
+                    ?: name  // 兼容旧版本：如果对方没有广播 deviceId，回退到使用 name
+
+                // 过滤掉本机自身
+                if (remoteDeviceId == localDeviceId) {
+                    Log.d(TAG, "忽略本机服务: $name")
+                    return
+                }
 
                 if (ip != null) {
-                    // 确保数据不可变并且过滤同名的重复项
+                    // 使用 deviceId 进行去重，确保同一物理设备只保留最新记录
                     _discoveredNodes.update { currentSet ->
-                        currentSet.filterNot { it.name == name }.toSet() +
-                            DiscoveredNode(ip, port, name)
+                        currentSet.filterNot { it.deviceId == remoteDeviceId }.toSet() +
+                            DiscoveredNode(ip, port, name, remoteDeviceId)
                     }
                 }
             }

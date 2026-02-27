@@ -39,6 +39,7 @@ import androidx.tv.material3.Text as TvText
 import androidx.tv.material3.Surface as TvSurface
 import androidx.compose.ui.tooling.preview.Preview
 import dagger.hilt.android.AndroidEntryPoint
+import com.freeme.textsync.utils.DeviceUtils
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -269,7 +270,7 @@ fun TvDrawerHeader(
             )
         }
         TvText(
-            text = "📺 ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            text = "📺 ${DeviceUtils.getDeviceName()}",
             style = androidx.tv.material3.MaterialTheme.typography.labelMedium,
             color = androidx.tv.material3.MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -313,9 +314,11 @@ fun TopAppBarTitleContent(
                 modifier = Modifier.padding(bottom = 2.dp) // 微调使其视觉上更对齐
             )
         }
-        // 第二行：设备型号
+        // 第二行：设备型号 + 设备 ID
+        val context = LocalContext.current
+        val fullId = DeviceUtils.getDeviceId(context)
         Text(
-            text = "📱 ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            text = "📱 ${DeviceUtils.getDeviceName()} ($fullId)",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1

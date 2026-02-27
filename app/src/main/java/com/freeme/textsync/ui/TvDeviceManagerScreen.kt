@@ -23,23 +23,24 @@ import com.freeme.textsync.network.model.DeviceInfo
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun TvDeviceManagerScreen(viewModel: DeviceManagerViewModel) {
-    val authorizedDevices by viewModel.authorizedDevices.collectAsState()
+    val pairedDevices by viewModel.pairedDevices.collectAsState()
+    val availableDevices by viewModel.availableDevices.collectAsState()
     val blockedDevices by viewModel.blockedDevices.collectAsState()
-    val discoveredNodes by viewModel.discoveredNodes.collectAsState()
     val pendingRequests by viewModel.pendingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
 
     TvDeviceManagerContent(
-        authorizedDevices = authorizedDevices,
+        pairedDevices = pairedDevices,
+        availableDevices = availableDevices,
         blockedDevices = blockedDevices,
-        discoveredNodes = discoveredNodes,
         pendingRequests = pendingRequests,
         sentRequests = sentRequests,
-        onConnect = { viewModel.requestConnection(it) },
+        onPair = { viewModel.requestPairing(it) },
         onCancel = { viewModel.cancelConnectionRequest(it) },
         onAccept = { id, name -> viewModel.handleConnectionRequest(id, name, ConnectionAction.ALLOW) },
         onReject = { id, name -> viewModel.handleConnectionRequest(id, name, ConnectionAction.REJECT) },
-        onDisconnect = { viewModel.disconnectDevice(it) },
+        onBlock = { id, name -> viewModel.handleConnectionRequest(id, name, ConnectionAction.BLOCK) },
+        onUnpair = { viewModel.unpairDevice(it) },
         onUnblock = { viewModel.unblockDevice(it) }
     )
 }
@@ -47,23 +48,26 @@ fun TvDeviceManagerScreen(viewModel: DeviceManagerViewModel) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun TvDeviceManagerContent(
-    authorizedDevices: List<DeviceAuth>,
+    pairedDevices: List<PairedDeviceItem>,
+    availableDevices: List<DiscoveredNode>,
     blockedDevices: List<DeviceAuth>,
-    discoveredNodes: Set<DiscoveredNode>,
     pendingRequests: Map<String, DeviceInfo>,
     sentRequests: Set<String>,
-    onConnect: (DiscoveredNode) -> Unit,
+    onPair: (DiscoveredNode) -> Unit,
     onCancel: (String) -> Unit,
     onAccept: (String, String) -> Unit,
     onReject: (String, String) -> Unit,
-    onDisconnect: (String) -> Unit,
+    onBlock: (String, String) -> Unit,
+    onUnpair: (String) -> Unit,
     onUnblock: (String) -> Unit
 ) {
-    var showActionMenuForNode by remember { mutableStateOf<DiscoveredNode?>(null) }
+    var showActionMenuForDevice by remember { mutableStateOf<TvActionMenuTarget?>(null) }
+
+    val isEmpty = pairedDevices.isEmpty() && availableDevices.isEmpty() && blockedDevices.isEmpty()
 
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
-            if (discoveredNodes.isEmpty()) {
+            if (isEmpty) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.empty_device_list),
@@ -71,71 +75,192 @@ fun TvDeviceManagerContent(
                     )
                 }
             } else {
-                val sortedNodes = discoveredNodes.sortedByDescending { node ->
-                    val isConnected = authorizedDevices.any { it.deviceId == node.name && it.token != null && !it.isBlocked }
-                    if (isConnected) 1 else 0
-                }
-
                 LazyColumn(
                     contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(sortedNodes, key = { it.name }) { node ->
-                        val deviceId = node.name
-                        val isBlocked = blockedDevices.any { it.deviceId == deviceId }
-                        val isConnected = authorizedDevices.any { it.deviceId == deviceId && it.token != null && !it.isBlocked }
-                        val isPending = pendingRequests.containsKey(deviceId)
-                        val isWaiting = sentRequests.contains(deviceId)
+                    // ── 已保存分段 ──
+                    if (pairedDevices.isNotEmpty()) {
+                        item(key = "header_saved") {
+                            TvSectionHeader(stringResource(R.string.section_saved))
+                        }
+                        items(pairedDevices, key = { "paired_${it.auth.deviceId}" }) { item ->
+                            val deviceId = item.auth.deviceId
+                            val isPending = pendingRequests.containsKey(deviceId)
+                            val isWaiting = sentRequests.contains(deviceId)
 
-                        TvDeviceCard(
-                            node = node,
-                            isConnected = isConnected,
-                            isBlocked = isBlocked,
-                            isPending = isPending,
-                            isWaiting = isWaiting,
-                            onClick = { showActionMenuForNode = node }
-                        )
+                            val statusText = when {
+                                isWaiting -> stringResource(R.string.tv_status_waiting)
+                                isPending -> stringResource(R.string.tv_status_pending)
+                                item.isOnline -> "🔗 " + stringResource(R.string.tv_status_connected)
+                                else -> "⚫ " + stringResource(R.string.tv_status_saved)
+                            }
+
+                            TvDeviceCard(
+                                name = item.auth.deviceName,
+                                deviceId = item.auth.deviceId,
+                                subtitle = if (item.isOnline && item.node != null) "${item.node.ip}:${item.node.port}" else null,
+                                statusText = statusText,
+                                isHighlighted = item.isOnline,
+                                onClick = {
+                                    if (!isPending) {
+                                        showActionMenuForDevice = TvActionMenuTarget.Paired(item, isPending, isWaiting)
+                                    }
+                                },
+                                bottomContent = {
+                                    if (isPending) {
+                                        TvActionButtons(
+                                            onAccept = { onAccept(deviceId, item.auth.deviceName) },
+                                            onReject = { onReject(deviceId, item.auth.deviceName) },
+                                            onBlock = { onBlock(deviceId, item.auth.deviceName) }
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    // ── 可用设备分段 ──
+                    if (availableDevices.isNotEmpty()) {
+                        item(key = "header_available") {
+                            TvSectionHeader(stringResource(R.string.section_available))
+                        }
+                        items(availableDevices, key = { "avail_${it.deviceId}" }) { node ->
+                            val nodeDeviceId = node.deviceId
+                            val isPending = pendingRequests.containsKey(nodeDeviceId)
+                            val isWaiting = sentRequests.contains(nodeDeviceId)
+
+                            val statusText = when {
+                                isWaiting -> stringResource(R.string.tv_status_waiting)
+                                isPending -> stringResource(R.string.tv_status_pending)
+                                else -> "🟢 " + stringResource(R.string.tv_status_disconnected)
+                            }
+
+                            TvDeviceCard(
+                                name = node.name,
+                                deviceId = node.deviceId,
+                                subtitle = "${node.ip}:${node.port}",
+                                statusText = statusText,
+                                isHighlighted = false,
+                                onClick = {
+                                    if (!isPending) {
+                                        showActionMenuForDevice = TvActionMenuTarget.Available(node, isPending, isWaiting)
+                                    }
+                                },
+                                bottomContent = {
+                                    if (isPending) {
+                                        TvActionButtons(
+                                            onAccept = { onAccept(nodeDeviceId, node.name) },
+                                            onReject = { onReject(nodeDeviceId, node.name) },
+                                            onBlock = { onBlock(nodeDeviceId, node.name) }
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    // ── 黑名单分段 ──
+                    if (blockedDevices.isNotEmpty()) {
+                        item(key = "header_blocked") {
+                            TvSectionHeader(stringResource(R.string.section_blocked))
+                        }
+                        items(blockedDevices, key = { "blocked_${it.deviceId}" }) { device ->
+                            TvDeviceCard(
+                                name = device.deviceName,
+                                deviceId = device.deviceId,
+                                subtitle = null,
+                                statusText = stringResource(R.string.tv_status_blocked),
+                                isHighlighted = false,
+                                onClick = {
+                                    showActionMenuForDevice = TvActionMenuTarget.Blocked(device)
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    showActionMenuForNode?.let { node ->
-        val deviceId = node.name
-        val isBlocked = blockedDevices.any { it.deviceId == deviceId }
-        val isConnected = authorizedDevices.any { it.deviceId == deviceId && it.token != null && !it.isBlocked }
-        val isPending = pendingRequests.containsKey(deviceId)
-        val isWaiting = sentRequests.contains(deviceId)
-
-        TvDeviceActionMenu(
-            node = node,
-            isConnected = isConnected,
-            isBlocked = isBlocked,
-            isPending = isPending,
-            isWaiting = isWaiting,
-            onConnect = { onConnect(node) },
-            onCancel = { onCancel(deviceId) },
-            onAccept = { onAccept(deviceId, node.name) },
-            onReject = { onReject(deviceId, node.name) },
-            onDisconnect = { onDisconnect(deviceId) },
-            onUnblock = { onUnblock(deviceId) },
-            onDismiss = { showActionMenuForNode = null }
-        )
+    // 操作弹窗
+    showActionMenuForDevice?.let { target ->
+        when (target) {
+            is TvActionMenuTarget.Paired -> {
+                val deviceId = target.item.auth.deviceId
+                TvDeviceActionMenu(
+                    deviceName = target.item.auth.deviceName,
+                    actions = buildPairedActions(target),
+                    onDismiss = { showActionMenuForDevice = null },
+                    onAction = { action ->
+                        when (action) {
+                            TvAction.UNPAIR -> onUnpair(deviceId)
+                            TvAction.CANCEL -> onCancel(deviceId)
+                            TvAction.ACCEPT -> onAccept(deviceId, target.item.auth.deviceName)
+                            TvAction.REJECT -> onReject(deviceId, target.item.auth.deviceName)
+                            else -> {}
+                        }
+                        showActionMenuForDevice = null
+                    }
+                )
+            }
+            is TvActionMenuTarget.Available -> {
+                val deviceId = target.node.name
+                TvDeviceActionMenu(
+                    deviceName = target.node.name,
+                    actions = buildAvailableActions(target),
+                    onDismiss = { showActionMenuForDevice = null },
+                    onAction = { action ->
+                        when (action) {
+                            TvAction.PAIR -> onPair(target.node)
+                            TvAction.CANCEL -> onCancel(deviceId)
+                            TvAction.ACCEPT -> onAccept(deviceId, target.node.name)
+                            TvAction.REJECT -> onReject(deviceId, target.node.name)
+                            else -> {}
+                        }
+                        showActionMenuForDevice = null
+                    }
+                )
+            }
+            is TvActionMenuTarget.Blocked -> {
+                TvDeviceActionMenu(
+                    deviceName = target.device.deviceName,
+                    actions = listOf(TvAction.UNBLOCK),
+                    onDismiss = { showActionMenuForDevice = null },
+                    onAction = { action ->
+                        if (action == TvAction.UNBLOCK) onUnblock(target.device.deviceId)
+                        showActionMenuForDevice = null
+                    }
+                )
+            }
+        }
     }
 }
 
+/** TV 分段标题 */
+@Composable
+fun TvSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+    )
+}
+
+/** 通用 TV 设备卡片 */
 @Composable
 fun TvDeviceCard(
-    node: DiscoveredNode,
-    isConnected: Boolean,
-    isBlocked: Boolean,
-    isPending: Boolean,
-    isWaiting: Boolean,
-    onClick: () -> Unit
+    name: String,
+    deviceId: String,
+    subtitle: String?,
+    statusText: String,
+    isHighlighted: Boolean,
+    onClick: () -> Unit,
+    bottomContent: @Composable ColumnScope.() -> Unit = {}
 ) {
-    // 焦点态放大动画
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (isFocused) 1.03f else 1f, label = "cardScale")
 
@@ -150,99 +275,151 @@ fun TvDeviceCard(
             defaultElevation = if (isFocused) 8.dp else 2.dp
         )
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 左侧：图标仅与名字+ID居中对齐
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "📱",
+                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Column {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = deviceId,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        }
+                    }
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 38.dp)
+                        )
+                    }
+                }
+                // 右侧：状态标签
                 Text(
-                    text = "📱 ${node.name}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${node.ip}:${node.port}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = statusText,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isHighlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
-
-            // 状态标签
-            val statusText = when {
-                isConnected -> stringResource(R.string.tv_status_connected)
-                isBlocked -> stringResource(R.string.tv_status_blocked)
-                isWaiting -> stringResource(R.string.tv_status_waiting)
-                isPending -> stringResource(R.string.tv_status_pending)
-                else -> stringResource(R.string.tv_status_disconnected)
-            }
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            bottomContent()
         }
+    }
+}
+
+/** TV 端操作按钮组（针对配对请求） */
+@Composable
+fun TvActionButtons(
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+    onBlock: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(onClick = onBlock, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            Text(stringResource(R.string.action_block))
+        }
+        Spacer(Modifier.width(8.dp))
+        TextButton(onClick = onReject, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            Text(stringResource(R.string.action_reject))
+        }
+        Spacer(Modifier.width(12.dp))
+        Button(
+            onClick = onAccept,
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)
+        ) {
+            Text(stringResource(R.string.action_accept))
+        }
+    }
+}
+
+// ── 操作菜单相关 ──
+
+enum class TvAction { PAIR, UNPAIR, CANCEL, ACCEPT, REJECT, UNBLOCK }
+
+sealed class TvActionMenuTarget {
+    data class Paired(val item: PairedDeviceItem, val isPending: Boolean, val isWaiting: Boolean) : TvActionMenuTarget()
+    data class Available(val node: DiscoveredNode, val isPending: Boolean, val isWaiting: Boolean) : TvActionMenuTarget()
+    data class Blocked(val device: DeviceAuth) : TvActionMenuTarget()
+}
+
+@Composable
+private fun buildPairedActions(target: TvActionMenuTarget.Paired): List<TvAction> {
+    return when {
+        target.isWaiting -> listOf(TvAction.CANCEL)
+        target.isPending -> listOf(TvAction.ACCEPT, TvAction.REJECT)
+        else -> listOf(TvAction.UNPAIR)
+    }
+}
+
+@Composable
+private fun buildAvailableActions(target: TvActionMenuTarget.Available): List<TvAction> {
+    return when {
+        target.isWaiting -> listOf(TvAction.CANCEL)
+        target.isPending -> listOf(TvAction.ACCEPT, TvAction.REJECT)
+        else -> listOf(TvAction.PAIR)
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun TvDeviceActionMenu(
-    node: DiscoveredNode,
-    isConnected: Boolean,
-    isBlocked: Boolean,
-    isPending: Boolean,
-    isWaiting: Boolean,
-    onConnect: () -> Unit,
-    onCancel: () -> Unit,
-    onAccept: () -> Unit,
-    onReject: () -> Unit,
-    onDisconnect: () -> Unit,
-    onUnblock: () -> Unit,
-    onDismiss: () -> Unit
+    deviceName: String,
+    actions: List<TvAction>,
+    onDismiss: () -> Unit,
+    onAction: (TvAction) -> Unit
 ) {
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
-        title = { androidx.compose.material3.Text(stringResource(R.string.tv_device_action_title, node.name)) },
+        title = { Text(stringResource(R.string.tv_device_action_title, deviceName)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when {
-                    isConnected -> {
-                        Button(onClick = { onDisconnect(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text(stringResource(R.string.tv_action_disconnect))
-                        }
-                    }
-                    isBlocked -> {
-                        Button(onClick = { onUnblock(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text(stringResource(R.string.tv_action_unblock))
-                        }
-                    }
-                    isWaiting -> {
-                        Button(onClick = { onCancel(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text(stringResource(R.string.tv_action_cancel_request))
-                        }
-                    }
-                    isPending -> {
-                        Button(onClick = { onAccept(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text(stringResource(R.string.tv_action_accept_request))
-                        }
-                        Button(onClick = { onReject(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text(stringResource(R.string.tv_action_reject_request))
-                        }
-                    }
-                    else -> {
-                        Button(onClick = { onConnect(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.material3.Text(stringResource(R.string.tv_action_connect))
-                        }
+                actions.forEach { action ->
+                    Button(onClick = { onAction(action) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(actionLabel(action))
                     }
                 }
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                androidx.compose.material3.Text(stringResource(R.string.tv_action_close))
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.tv_action_close))
             }
         }
     )
+}
+
+@Composable
+private fun actionLabel(action: TvAction): String {
+    return when (action) {
+        TvAction.PAIR -> stringResource(R.string.tv_action_connect)
+        TvAction.UNPAIR -> stringResource(R.string.tv_action_disconnect)
+        TvAction.CANCEL -> stringResource(R.string.tv_action_cancel_request)
+        TvAction.ACCEPT -> stringResource(R.string.tv_action_accept_request)
+        TvAction.REJECT -> stringResource(R.string.tv_action_reject_request)
+        TvAction.UNBLOCK -> stringResource(R.string.tv_action_unblock)
+    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -255,19 +432,61 @@ fun TvDeviceActionMenu(
 fun TvDeviceManagerScreenPreview() {
     MaterialTheme {
         TvDeviceManagerContent(
-            authorizedDevices = emptyList(),
-            blockedDevices = emptyList(),
-            discoveredNodes = setOf(
-                DiscoveredNode("192.168.1.50", 8080, "Smart TV"),
-                DiscoveredNode("192.168.1.51", 8080, "Living Room Box")
+            pairedDevices = listOf(
+                PairedDeviceItem(
+                    auth = DeviceAuth("Smart TV", "Smart TV", "token123"),
+                    isOnline = true,
+                    node = DiscoveredNode("192.168.1.50", 8080, "Smart TV", "tv_abc123")
+                ),
+                PairedDeviceItem(
+                    auth = DeviceAuth("Old Box", "Old Box", "token456"),
+                    isOnline = false,
+                    node = null
+                )
+            ),
+            availableDevices = listOf(
+                DiscoveredNode("192.168.1.51", 8080, "Living Room Box", "tv_def456")
+            ),
+            blockedDevices = listOf(
+                DeviceAuth("BadTV", "BadTV", null, isBlocked = true)
             ),
             pendingRequests = emptyMap(),
             sentRequests = setOf("Smart TV"),
-            onConnect = {},
+            onPair = {},
             onCancel = {},
             onAccept = { _, _ -> },
             onReject = { _, _ -> },
-            onDisconnect = {},
+            onBlock = { _, _ -> },
+            onUnpair = {},
+            onUnblock = {}
+        )
+    }
+}
+@OptIn(ExperimentalTvMaterial3Api::class)
+@androidx.compose.ui.tooling.preview.Preview(
+    showBackground = true,
+    device = "id:tv_1080p",
+    name = "Tv Device Manager - Pending Request"
+)
+@Composable
+fun TvDeviceManagerPendingPreview() {
+    MaterialTheme {
+        TvDeviceManagerContent(
+            pairedDevices = emptyList(),
+            availableDevices = listOf(
+                DiscoveredNode("192.168.1.51", 8080, "Guest Phone", "tv_pending_id")
+            ),
+            blockedDevices = emptyList(),
+            pendingRequests = mapOf(
+                "tv_pending_id" to DeviceInfo("tv_pending_id", "Guest Phone")
+            ),
+            sentRequests = emptySet(),
+            onPair = {},
+            onCancel = {},
+            onAccept = { _, _ -> },
+            onReject = { _, _ -> },
+            onBlock = { _, _ -> },
+            onUnpair = {},
             onUnblock = {}
         )
     }

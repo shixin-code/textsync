@@ -44,7 +44,7 @@ constructor(
                         nodes,
                             authorized ->
                         val authorizedIds = authorized.map { it.deviceId }.toSet()
-                        nodes.filter { it.name in authorizedIds }.toSet()
+                        nodes.filter { it.deviceId in authorizedIds }.toSet()
                     }
                     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 

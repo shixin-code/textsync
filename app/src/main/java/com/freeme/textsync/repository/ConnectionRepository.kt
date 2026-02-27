@@ -27,13 +27,13 @@ constructor(
     private val _uiEvents = MutableSharedFlow<UiEvent>(extraBufferCapacity = 16)
     val uiEvents: SharedFlow<UiEvent> = _uiEvents.asSharedFlow()
 
-    /** 发起连接请求 */
-    suspend fun requestConnection(node: DiscoveredNode) {
+    /** 发起配对请求 */
+    suspend fun requestPairing(node: DiscoveredNode) {
         try {
             ktorSyncClient.requestConnection(node)
         } catch (e: Exception) {
-            Log.e(TAG, "连接请求失败: ${node.name}", e)
-            _uiEvents.tryEmit(UiEvent.ShowSnackbar("连接 ${node.name} 失败: ${e.localizedMessage}"))
+            Log.e(TAG, "配对请求失败: ${node.name}", e)
+            _uiEvents.tryEmit(UiEvent.ShowSnackbar("配对 ${node.name} 失败: ${e.localizedMessage}"))
         }
     }
 
@@ -47,14 +47,14 @@ constructor(
         }
     }
 
-    /** 断开连接（删除本地授权 + 通知对方） */
-    suspend fun disconnectDevice(deviceId: String) {
+    /** 取消配对（删除本地授权 + 通知对方） */
+    suspend fun unpairDevice(deviceId: String) {
         try {
             syncRepository.deleteDeviceAuth(deviceId)
             ktorSyncClient.notifyDisconnect(deviceId)
         } catch (e: Exception) {
-            Log.e(TAG, "断开连接失败: $deviceId", e)
-            _uiEvents.tryEmit(UiEvent.ShowSnackbar("断开设备失败: ${e.localizedMessage}"))
+            Log.e(TAG, "取消配对失败: $deviceId", e)
+            _uiEvents.tryEmit(UiEvent.ShowSnackbar("取消配对失败: ${e.localizedMessage}"))
         }
     }
 
