@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">云同步剪贴板</string>
+    <string name="app_name">云剪贴板</string>
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
     <string name="not_started">未启动</string>
@@ -82,4 +82,7 @@
     <string name="nav_switch_to_mobile">切回手机版</string>
     <string name="nav_data">数据</string>
     <string name="nav_devices">设备</string>
+
+    <!-- App Menu Additional -->
+    <string name="menu_debug_tv_mode">Debug: 切换至 TV 模式</string>
 </resources>

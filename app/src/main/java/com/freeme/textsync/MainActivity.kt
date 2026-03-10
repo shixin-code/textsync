@@ -163,14 +163,14 @@ fun MainContentUI(
                 )
 
                 NavigationDrawerItem(
-                    label = { Text("数据同步") },
+                    label = { Text(stringResource(R.string.nav_data_sync)) },
                     icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     selected = currentTab == 0,
                     onClick = { currentTab = 0 },
                     modifier = Modifier.fillMaxWidth()
                 )
                 NavigationDrawerItem(
-                    label = { Text("设备管理") },
+                    label = { Text(stringResource(R.string.nav_device_manager)) },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     selected = currentTab == 1,
                     onClick = { currentTab = 1 },
@@ -180,7 +180,7 @@ fun MainContentUI(
                 if (BuildConfig.DEBUG) {
                     Spacer(Modifier.weight(1f))
                     NavigationDrawerItem(
-                        label = { Text("切回手机版") },
+                        label = { Text(stringResource(R.string.nav_switch_to_mobile)) },
                         icon = { Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(20.dp)) },
                         selected = false,
                         onClick = onToggleMode,
@@ -222,13 +222,13 @@ fun MainContentUI(
                 NavigationBar {
                     NavigationBarItem(
                         icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                        label = { Text("数据") },
+                        label = { Text(stringResource(R.string.nav_data)) },
                         selected = currentTab == 0,
                         onClick = { currentTab = 0 }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                        label = { Text("设备") },
+                        label = { Text(stringResource(R.string.nav_devices)) },
                         selected = currentTab == 1,
                         onClick = { currentTab = 1 }
                     )
@@ -401,7 +401,7 @@ fun MainTopAppBar(
                     if (BuildConfig.DEBUG) {
                         androidx.compose.material3.HorizontalDivider()
                         DropdownMenuItem(
-                            text = { Text("Debug: 切换至 TV 模式") },
+                            text = { Text(stringResource(R.string.menu_debug_tv_mode)) },
                             onClick = {
                                 onToggleMode()
                                 showMenu = false

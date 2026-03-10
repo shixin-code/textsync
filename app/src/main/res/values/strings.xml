@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TextSync</string>
+    <string name="app_name">Cloud Clipboard</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
     <string name="not_started">Not Started</string>
@@ -82,4 +82,7 @@
     <string name="nav_switch_to_mobile">Switch to Mobile</string>
     <string name="nav_data">Data</string>
     <string name="nav_devices">Devices</string>
+
+    <!-- App Menu Additional -->
+    <string name="menu_debug_tv_mode">Debug: Switch to TV Mode</string>
 </resources>
