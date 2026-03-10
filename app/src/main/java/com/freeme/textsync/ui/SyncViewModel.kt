@@ -140,8 +140,10 @@ constructor(
 
     /** 手动上线广播：重新注册 NSD 服务告知局域网上线 */
     fun broadcastOnline() {
-        restartSyncServices()
-        Log.d("SyncViewModel", "手动上线广播已发送")
+        viewModelScope.launch {
+            restartSyncServices()
+            Log.d("SyncViewModel", "手动上线广播已异步发送")
+        }
     }
 
     /** 同步所有内容：遍历当前列表逐一重新广播 */
