@@ -32,8 +32,10 @@ class NsdDiscoveryManager @Inject constructor(
     @ApplicationScope private val appScope: CoroutineScope
 ) {
     private val nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-    private val serviceType = "_textsync._tcp."
-    private val serviceName = DeviceUtils.getDeviceName()
+    private val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+    private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
+    private val serviceType = "_textsync._tcp"
+    private val serviceName = DeviceUtils.getDeviceName(context)
     private val localDeviceId by lazy { DeviceUtils.getDeviceId(context) }
 
     private val _discoveredNodes = MutableStateFlow<Set<DiscoveredNode>>(emptySet())
@@ -41,6 +43,10 @@ class NsdDiscoveryManager @Inject constructor(
 
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
+
+    // 解决并发解析冲突的队列
+    private val resolveQueue = mutableListOf<NsdServiceInfo>()
+    private var isResolving = false
 
     // 心跳检测相关
     private var heartbeatJob: Job? = null
@@ -70,18 +76,28 @@ class NsdDiscoveryManager @Inject constructor(
         registrationListener =
             object : NsdManager.RegistrationListener {
                 override fun onServiceRegistered(NsdServiceInfo: NsdServiceInfo) {
-                    Log.d(TAG, "Service registered: ${NsdServiceInfo.serviceName}")
+                    Log.i(TAG, "Successfully registered service: ${NsdServiceInfo.serviceName} on port $port")
                 }
 
                 override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                    Log.e(TAG, "Registration failed: $errorCode")
+                    Log.e(TAG, "Registration failed for ${serviceInfo.serviceName}: $errorCode")
+                    // 如果注册失败（例如之前的没清理干净），尝试异步延迟重试
+                    appScope.launch {
+                        delay(2000)
+                        Log.d(TAG, "Attempting to re-register service after failure...")
+                        registerService(port)
+                    }
                 }
 
-                override fun onServiceUnregistered(arg0: NsdServiceInfo) {}
+                override fun onServiceUnregistered(arg0: NsdServiceInfo) {
+                    Log.d(TAG, "Service unregistered: ${arg0.serviceName}")
+                }
                 override fun onUnregistrationFailed(
                     serviceInfo: NsdServiceInfo,
                     errorCode: Int
-                ) {}
+                ) {
+                    Log.e(TAG, "Unregistration failed for ${serviceInfo.serviceName}: $errorCode")
+                }
             }
 
         try {
@@ -100,19 +116,16 @@ class NsdDiscoveryManager @Inject constructor(
         discoveryListener =
             object : NsdManager.DiscoveryListener {
                 override fun onDiscoveryStarted(regType: String) {
-                    Log.d(TAG, "Service discovery started")
+                    Log.d(TAG, "Service discovery started for type: $regType")
                 }
 
                 override fun onServiceFound(service: NsdServiceInfo) {
-                    Log.d(TAG, "Service discovery success $service")
-                    if (service.serviceType == serviceType) {
-                        // 基于服务名做初步过滤（排除自身广播的服务）
-                        if (service.serviceName != serviceName) {
-                            try {
-                                nsdManager.resolveService(service, createResolveListener())
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Resolve failed", e)
-                            }
+                    Log.d(TAG, "[onServiceFound] Name: ${service.serviceName}, Type: ${service.serviceType}")
+                    // 只要包含关键字且不是本机 ID（在 handleResolvedService 中判断），就尝试解析
+                    if (service.serviceType.contains("textsync")) {
+                        synchronized(resolveQueue) {
+                            resolveQueue.add(service)
+                            processNextResolveRequest()
                         }
                     }
                 }
@@ -140,41 +153,84 @@ class NsdDiscoveryManager @Inject constructor(
             Log.e(TAG, "Start discovery exception", e)
         }
 
+        // 获取组播锁
+        acquireMulticastLock()
         // 启动心跳检测
         startHeartbeat()
     }
 
-    private fun createResolveListener() =
-        object : NsdManager.ResolveListener {
-            override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                Log.e(TAG, "Resolve failed: $errorCode")
-            }
-
-            override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-                Log.d(TAG, "Resolve Succeeded. $serviceInfo")
-                val ip = serviceInfo.host?.hostAddress
-                val port = serviceInfo.port
-                val name = serviceInfo.serviceName
-                // 从 TXT 记录中提取唯一设备 ID
-                val remoteDeviceId = serviceInfo.attributes["deviceId"]
-                    ?.let { String(it, Charsets.UTF_8) }
-                    ?: name  // 兼容旧版本：如果对方没有广播 deviceId，回退到使用 name
-
-                // 过滤掉本机自身
-                if (remoteDeviceId == localDeviceId) {
-                    Log.d(TAG, "忽略本机服务: $name")
-                    return
-                }
-
-                if (ip != null) {
-                    // 使用 deviceId 进行去重，确保同一物理设备只保留最新记录
-                    _discoveredNodes.update { currentSet ->
-                        currentSet.filterNot { it.deviceId == remoteDeviceId }.toSet() +
-                            DiscoveredNode(ip, port, name, remoteDeviceId)
-                    }
-                }
+    private fun acquireMulticastLock() {
+        if (multicastLock == null) {
+            multicastLock = wifiManager.createMulticastLock("TextSyncDiscoveryLock").apply {
+                setReferenceCounted(true)
             }
         }
+        multicastLock?.acquire()
+    }
+
+    private fun releaseMulticastLock() {
+        multicastLock?.let {
+            if (it.isHeld) it.release()
+        }
+    }
+
+    private fun processNextResolveRequest() {
+        synchronized(resolveQueue) {
+            if (isResolving || resolveQueue.isEmpty()) return
+            isResolving = true
+            val nextService = resolveQueue.removeAt(0)
+            try {
+                Log.d(TAG, "Starting resolution for: ${nextService.serviceName}")
+                val listener = object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                        Log.e(TAG, "Resolve failed for ${serviceInfo.serviceName}: $errorCode")
+                        finishResolution()
+                    }
+
+                    override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                        Log.d(TAG, "Successfully resolved: ${serviceInfo.serviceName}")
+                        handleResolvedService(serviceInfo)
+                        finishResolution()
+                    }
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    nsdManager.resolveService(nextService, context.mainExecutor, listener)
+                } else {
+                    @Suppress("DEPRECATION")
+                    nsdManager.resolveService(nextService, listener)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "resolveService error", e)
+                finishResolution()
+            }
+        }
+    }
+
+    private fun finishResolution() {
+        synchronized(resolveQueue) {
+            isResolving = false
+            processNextResolveRequest()
+        }
+    }
+
+    private fun handleResolvedService(serviceInfo: NsdServiceInfo) {
+        val ip = serviceInfo.host?.hostAddress
+        val port = serviceInfo.port
+        val name = serviceInfo.serviceName
+        val remoteDeviceId = serviceInfo.attributes["deviceId"]
+            ?.let { String(it, Charsets.UTF_8) }
+            ?: name
+
+        if (remoteDeviceId == localDeviceId) return
+
+        if (ip != null) {
+            _discoveredNodes.update { currentSet ->
+                currentSet.filterNot { it.deviceId == remoteDeviceId }.toSet() +
+                    DiscoveredNode(ip, port, name, remoteDeviceId)
+            }
+        }
+    }
 
     // ==================== 心跳检测 ====================
 
@@ -230,6 +286,11 @@ class NsdDiscoveryManager @Inject constructor(
     // 停止发现
     fun stopDiscovery() {
         stopHeartbeat()
+        releaseMulticastLock()
+        synchronized(resolveQueue) {
+            resolveQueue.clear()
+            isResolving = false
+        }
         try {
             discoveryListener?.let { nsdManager.stopServiceDiscovery(it) }
             discoveryListener = null

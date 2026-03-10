@@ -92,8 +92,8 @@ constructor(
         }
     }
 
-    /** 重启同步服务（用于网络恢复后的自动恢复）。 */
-    private fun restartSyncServices() {
+    /** 重启同步服务（异步执行，避免阻塞主线程）。 */
+    private suspend fun restartSyncServices() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         // 先停旧的
         ktorSyncServer.stopServer()
         nsdDiscoveryManager.stopDiscovery()

@@ -253,6 +253,7 @@ fun TvDrawerHeader(
     localIp: String?,
     boundPort: Int?
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.padding(bottom = 8.dp)
@@ -270,7 +271,7 @@ fun TvDrawerHeader(
             )
         }
         TvText(
-            text = "📺 ${DeviceUtils.getDeviceName()}",
+            text = "📺 ${DeviceUtils.getDeviceName(context)}",
             style = androidx.tv.material3.MaterialTheme.typography.labelMedium,
             color = androidx.tv.material3.MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -318,7 +319,7 @@ fun TopAppBarTitleContent(
         val context = LocalContext.current
         val fullId = DeviceUtils.getDeviceId(context)
         Text(
-            text = "📱 ${DeviceUtils.getDeviceName()} ($fullId)",
+            text = "📱 ${DeviceUtils.getDeviceName(context)} ($fullId)",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
@@ -380,8 +381,8 @@ fun MainTopAppBar(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_broadcast_online)) },
                         onClick = {
-                            onBroadcastOnline()
                             showMenu = false
+                            onBroadcastOnline()
                         }
                     )
                     DropdownMenuItem(

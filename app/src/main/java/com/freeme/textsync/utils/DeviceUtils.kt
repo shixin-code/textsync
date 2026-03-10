@@ -13,11 +13,14 @@ object DeviceUtils {
      */
     fun getDeviceId(context: Context): String {
         return Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
-            ?: Build.SERIAL  // 极端保底
+            ?: "unknown_device"
     }
 
-    /** 获取人类友好的设备显示名称 */
-    fun getDeviceName(): String {
-        return "${Build.MANUFACTURER} ${Build.MODEL}"
+    /** 获取人类友好的设备显示名称（附加 ID 后四位以确保唯一性） */
+    fun getDeviceName(context: Context): String {
+        val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}"
+        val id = getDeviceId(context)
+        val suffix = if (id.length >= 4) id.substring(id.length - 4) else id
+        return "$deviceName ($suffix)"
     }
 }

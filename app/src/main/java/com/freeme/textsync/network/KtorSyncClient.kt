@@ -61,7 +61,7 @@ constructor(
 
     // 本机唯一标识与友好名称
     private val localDeviceId by lazy { DeviceUtils.getDeviceId(context) }
-    private val localDeviceName by lazy { DeviceUtils.getDeviceName() }
+    private val localDeviceName by lazy { DeviceUtils.getDeviceName(context) }
 
     // 待推送队列：deviceId -> 待推送的 SyncItem 列表（推送失败时入队）
     private val pendingSyncQueue = ConcurrentHashMap<String, MutableList<SyncItem>>()
