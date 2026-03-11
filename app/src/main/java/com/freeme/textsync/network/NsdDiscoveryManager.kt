@@ -16,6 +16,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -251,13 +253,12 @@ class NsdDiscoveryManager @Inject constructor(
                 val currentNodes = _discoveredNodes.value
                 if (currentNodes.isNotEmpty()) {
                     Log.d(TAG, "心跳检测开始，当前 ${currentNodes.size} 个节点")
-                    val staleNodes = mutableSetOf<DiscoveredNode>()
 
-                    currentNodes.forEach { node ->
-                        if (!pingNode(node)) {
-                            staleNodes.add(node)
+                    val staleNodes = currentNodes.map { node ->
+                        async {
+                            if (!pingNode(node)) node else null
                         }
-                    }
+                    }.awaitAll().filterNotNull().toSet()
 
                     if (staleNodes.isNotEmpty()) {
                         Log.w(TAG, "心跳超时，移除 ${staleNodes.size} 个无响应节点: ${staleNodes.map { it.name }}")
