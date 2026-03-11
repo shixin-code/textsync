@@ -31,14 +31,16 @@
     <string name="tv_unassigned">Unassigned</string>
 
     <!-- App Menu -->
-    <string name="menu_broadcast_online">Broadcast Online</string>
+    <string name="menu_broadcast_online">Update Device List</string>
     <string name="menu_sync_all">Sync All</string>
     <string name="menu_switch_language">Language: %s</string>
     <string name="lang_chinese">中文</string>
     <string name="lang_english">English</string>
-    <string name="toast_broadcast_done">Online broadcast sent</string>
+    <string name="toast_broadcast_done">Device list updated</string>
     <string name="toast_sync_all_done">All items synced</string>
     <string name="menu_device_manager">Device Manager</string>
+    <string name="pull_to_refresh_sync_hint">Release to sync all data</string>
+    <string name="pull_to_refresh_broadcast_hint">Release to update device list</string>
 
     <!-- Device Manager Screen -->
     <string name="title_device_manager">Device Manager</string>

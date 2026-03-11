@@ -19,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -40,6 +41,9 @@ class NsdDiscoveryManager @Inject constructor(
 
     private val _discoveredNodes = MutableStateFlow<Set<DiscoveredNode>>(emptySet())
     val discoveredNodes: StateFlow<Set<DiscoveredNode>> = _discoveredNodes.asStateFlow()
+
+    private val _serviceRegisteredEvent = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+    val serviceRegisteredEvent = _serviceRegisteredEvent.asSharedFlow()
 
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
@@ -77,6 +81,9 @@ class NsdDiscoveryManager @Inject constructor(
             object : NsdManager.RegistrationListener {
                 override fun onServiceRegistered(NsdServiceInfo: NsdServiceInfo) {
                     Log.i(TAG, "Successfully registered service: ${NsdServiceInfo.serviceName} on port $port")
+                    appScope.launch {
+                        _serviceRegisteredEvent.emit(Unit)
+                    }
                 }
 
                 override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {

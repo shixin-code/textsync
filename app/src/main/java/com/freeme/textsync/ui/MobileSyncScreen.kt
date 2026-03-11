@@ -6,6 +6,8 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,13 +18,18 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -33,15 +40,19 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun MobileSyncScreen(viewModel: SyncViewModel) {
+fun MobileSyncScreen(viewModel: SyncViewModel, onSyncAll: () -> Unit = { viewModel.syncAllItems() }) {
     val items by viewModel.activeItems.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val context = LocalContext.current
 
     MobileSyncContent(
         items = items,
         onAddItem = { viewModel.addItem(it) },
         onDeleteItem = { viewModel.deleteItem(it) },
         onUpdateItem = { id, text -> viewModel.updateItem(id, text) },
-        onSyncItem = { viewModel.syncItem(it) }
+        onSyncItem = { viewModel.syncItem(it) },
+        isRefreshing = isRefreshing,
+        onRefresh = onSyncAll
     )
 }
 
@@ -52,7 +63,9 @@ fun MobileSyncContent(
     onAddItem: (String) -> Unit,
     onDeleteItem: (String) -> Unit,
     onUpdateItem: (String, String) -> Unit,
-    onSyncItem: (String) -> Unit
+    onSyncItem: (String) -> Unit,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit
 ) {
     val context = LocalContext.current
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
@@ -69,26 +82,72 @@ fun MobileSyncContent(
         }
     ) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            if (items.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        stringResource(R.string.no_data),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+            val pullRefreshState = rememberPullToRefreshState()
+            if (pullRefreshState.isRefreshing) {
+                LaunchedEffect(true) {
+                    onRefresh()
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(items, key = { it.id }) { item ->
-                        SyncCard(
-                            item = item,
-                            onCopy = { copyToClipboard(context, it) },
-                            onEdit = { editItem = it },
-                            onDelete = { onDeleteItem(it) },
-                            onSync = { onSyncItem(it) }
+            }
+            LaunchedEffect(isRefreshing) {
+                if (isRefreshing) pullRefreshState.startRefresh()
+                else pullRefreshState.endRefresh()
+            }
+
+            Box(modifier = Modifier.fillMaxSize().nestedScroll(pullRefreshState.nestedScrollConnection)) {
+                // 内容层：增加位移动画
+                Box(modifier = Modifier.fillMaxSize().graphicsLayer {
+                    translationY = pullRefreshState.verticalOffset
+                }) {
+                    if (items.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                stringResource(R.string.no_data),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(items, key = { it.id }) { item ->
+                                SyncCard(
+                                    item = item,
+                                    onCopy = { copyToClipboard(context, it) },
+                                    onEdit = { editItem = it },
+                                    onDelete = { onDeleteItem(it) },
+                                    onSync = { onSyncItem(it) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 刷新指示器及提示文本
+                Box(modifier = Modifier.align(Alignment.TopCenter)) {
+                    val density = LocalDensity.current
+                    PullToRefreshContainer(
+                        state = pullRefreshState,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
+                    if (pullRefreshState.verticalOffset > 0f) {
+                        Text(
+                            text = stringResource(R.string.pull_to_refresh_sync_hint),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .graphicsLayer {
+                                    // 处于刷新圈圈上方紧挨着 (推算：圈圈顶部在 -40dp 处，字体高 24dp，需留距，整体减去 72dp)
+                                    translationY = pullRefreshState.verticalOffset - with(density) { 72.dp.toPx() }
+                                    alpha = (pullRefreshState.verticalOffset / 100f).coerceIn(0f, 1f)
+                                }
                         )
                     }
                 }
@@ -287,7 +346,9 @@ fun MobileSyncScreenPreview() {
             onAddItem = {},
             onDeleteItem = {},
             onUpdateItem = { _, _ -> },
-            onSyncItem = {}
+            onSyncItem = {},
+            isRefreshing = false,
+            onRefresh = {}
         )
     }
 }

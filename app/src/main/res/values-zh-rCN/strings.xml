@@ -31,14 +31,16 @@
     <string name="tv_unassigned">未分配</string>
 
     <!-- App Menu -->
-    <string name="menu_broadcast_online">上线广播</string>
+    <string name="menu_broadcast_online">更新设备列表</string>
     <string name="menu_sync_all">同步所有内容</string>
     <string name="menu_switch_language">语言: %s</string>
     <string name="lang_chinese">中文</string>
     <string name="lang_english">English</string>
-    <string name="toast_broadcast_done">已发送上线广播</string>
+    <string name="toast_broadcast_done">已更新设备列表</string>
     <string name="toast_sync_all_done">已同步所有内容</string>
     <string name="menu_device_manager">设备管理</string>
+    <string name="pull_to_refresh_sync_hint">松开同步所有数据</string>
+    <string name="pull_to_refresh_broadcast_hint">松开更新设备列表</string>
 
     <!-- Device Manager Screen -->
     <string name="title_device_manager">设备管理</string>

@@ -90,6 +90,22 @@ fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel:
     val isCurrentChinese = currentLocale?.language == "zh"
     val currentLangName = if (isCurrentChinese) stringResource(R.string.lang_chinese) else stringResource(R.string.lang_english)
 
+    // 监听服务注册成功事件以异步弹出完成提示
+    LaunchedEffect(Unit) {
+        viewModel.serviceRegisteredEvent.collect {
+            deviceManagerViewModel.finishRefreshing()
+            Toast.makeText(context, R.string.toast_broadcast_done, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // 监听同步完成事件以异步弹出提示
+    LaunchedEffect(Unit) {
+        viewModel.syncCompletedEvent.collect {
+            viewModel.finishRefreshing()
+            Toast.makeText(context, R.string.toast_sync_all_done, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     MainContentUI(
         isTv = isTv,
         isNetworkAvailable = isNetworkAvailable,
@@ -98,11 +114,11 @@ fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel:
         currentLangName = currentLangName,
         onBroadcastOnline = {
             viewModel.broadcastOnline()
-            Toast.makeText(context, R.string.toast_broadcast_done, Toast.LENGTH_SHORT).show()
+            // Toast 提示移至服务启动成功后的异步回调中
         },
         onSyncAll = {
             viewModel.syncAllItems()
-            Toast.makeText(context, R.string.toast_sync_all_done, Toast.LENGTH_SHORT).show()
+            // Toast 提示移至同步完成后的异步回调中
         },
         onSwitchLanguage = {
             val newLocale = if (isCurrentChinese) "en" else "zh-CN"
@@ -111,11 +127,16 @@ fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel:
         onToggleMode = onToggleMode,
         dataContent = {
             if (isTv) TvSyncScreen(viewModel = viewModel)
-            else MobileSyncScreen(viewModel = viewModel)
+            else MobileSyncScreen(viewModel = viewModel, onSyncAll = {
+                viewModel.syncAllItems()
+            })
         },
         deviceContent = {
             if (isTv) TvDeviceManagerScreen(viewModel = deviceManagerViewModel)
-            else DeviceManagerScreen(viewModel = deviceManagerViewModel)
+            else DeviceManagerScreen(
+                viewModel = deviceManagerViewModel,
+                onBroadcastOnline = { viewModel.broadcastOnline() }
+            )
         }
     )
 }

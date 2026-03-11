@@ -14,9 +14,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -29,6 +33,13 @@ constructor(
         private val ktorSyncClient: KtorSyncClient,
         private val connectivityObserver: NetworkConnectivityObserver
 ) : ViewModel() {
+    val serviceRegisteredEvent = nsdDiscoveryManager.serviceRegisteredEvent
+
+    private val _syncCompletedEvent = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+    val syncCompletedEvent = _syncCompletedEvent.asSharedFlow()
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     // 暴露核心状态流至 Compose UI
     val activeItems: StateFlow<List<SyncItem>> =
@@ -149,13 +160,26 @@ constructor(
     /** 同步所有内容：遍历当前列表逐一重新广播 */
     fun syncAllItems() {
         viewModelScope.launch {
+            _isRefreshing.value = true
             val items = activeItems.value
             val now = System.currentTimeMillis()
             items.forEach { item ->
                 syncRepository.saveOrUpdateItemLocal(item.copy(updatedAt = now))
             }
-            Log.d("SyncViewModel", "批量同步完成，共 ${items.size} 条")
+            // 由于本地更新数据库操作过快，若不挂起，Compose 无法捕捉到 isRefreshing = true
+            // 的过程，从而错过 LaunchedEffect 触发关闭圈圈动画的时机。加入视觉过渡。
+            delay(400)
+
+            // 触发通知给 MainActivity 弹 Toast（因为此时所有存储操作已派发入网）
+            _syncCompletedEvent.emit(Unit)
         }
+    }
+
+    /**
+     * 停止刷新状态（供外部接收到事件时主动调用）
+     */
+    fun finishRefreshing() {
+        _isRefreshing.value = false
     }
 
     override fun onCleared() {

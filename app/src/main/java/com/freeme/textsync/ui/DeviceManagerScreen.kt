@@ -8,6 +8,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
@@ -15,12 +17,18 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,14 +44,17 @@ import com.freeme.textsync.network.model.DeviceInfo
 import com.freeme.textsync.ui.event.UiEvent
 
 @Composable
-fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
+fun DeviceManagerScreen(viewModel: DeviceManagerViewModel, onBroadcastOnline: () -> Unit = {}) {
     val pairedDevices by viewModel.pairedDevices.collectAsState()
     val availableDevices by viewModel.availableDevices.collectAsState()
     val blockedDevices by viewModel.blockedDevices.collectAsState()
     val pendingRequests by viewModel.pendingRequests.collectAsState()
     val sentRequests by viewModel.sentRequests.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     // 订阅一次性 UI 事件
     LaunchedEffect(Unit) {
@@ -75,6 +86,11 @@ fun DeviceManagerScreen(viewModel: DeviceManagerViewModel) {
             onUnblockClick = { viewModel.unblockDevice(it) },
             onBlockClick = { deviceId, name ->
                 viewModel.handleConnectionRequest(deviceId, name, ConnectionAction.BLOCK)
+            },
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                viewModel.refresh()
+                onBroadcastOnline()
             }
         )
 
@@ -99,81 +115,129 @@ fun DeviceManagerContent(
     onRejectClick: (String, String) -> Unit,
     onUnpairClick: (String) -> Unit,
     onUnblockClick: (String) -> Unit,
-    onBlockClick: (String, String) -> Unit
+    onBlockClick: (String, String) -> Unit,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit
 ) {
     val isEmpty = pairedDevices.isEmpty() && availableDevices.isEmpty() && blockedDevices.isEmpty()
 
-    if (isEmpty) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                stringResource(R.string.empty_device_list),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    val pullRefreshState = rememberPullToRefreshState()
+    if (pullRefreshState.isRefreshing) {
+        LaunchedEffect(true) {
+            onRefresh()
         }
-    } else {
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            // ── 已保存分段 ──
-            if (pairedDevices.isNotEmpty()) {
-                item(key = "header_saved") {
-                    SectionHeader(stringResource(R.string.section_saved))
-                }
-                items(pairedDevices, key = { "paired_${it.auth.deviceId}" }) { item ->
-                    val deviceId = item.auth.deviceId
-                    val isPending = pendingRequests.containsKey(deviceId)
-                    val isWaiting = sentRequests.contains(deviceId)
+    }
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) pullRefreshState.startRefresh()
+        else pullRefreshState.endRefresh()
+    }
 
-                    PairedDeviceCard(
-                        item = item,
-                        isPending = isPending,
-                        isWaiting = isWaiting,
-                        onUnpairClick = { onUnpairClick(deviceId) },
-                        onCancelClick = { onCancelClick(deviceId) },
-                        onAcceptClick = { onAcceptClick(deviceId, item.auth.deviceName) },
-                        onRejectClick = { onRejectClick(deviceId, item.auth.deviceName) },
-                        onBlockClick = { onBlockClick(deviceId, item.auth.deviceName) }
+    Box(modifier = Modifier.fillMaxSize().nestedScroll(pullRefreshState.nestedScrollConnection)) {
+        // 内容层：增加位移动画
+        Box(modifier = Modifier.fillMaxSize().graphicsLayer {
+            translationY = pullRefreshState.verticalOffset
+        }) {
+            if (isEmpty) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        stringResource(R.string.empty_device_list),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    // ── 已保存分段 ──
+                    if (pairedDevices.isNotEmpty()) {
+                        item(key = "header_saved") {
+                            SectionHeader(stringResource(R.string.section_saved))
+                        }
+                        items(pairedDevices, key = { "paired_${it.auth.deviceId}" }) { item ->
+                            val deviceId = item.auth.deviceId
+                            val isPending = pendingRequests.containsKey(deviceId)
+                            val isWaiting = sentRequests.contains(deviceId)
+
+                            PairedDeviceCard(
+                                item = item,
+                                isPending = isPending,
+                                isWaiting = isWaiting,
+                                onUnpairClick = { onUnpairClick(deviceId) },
+                                onCancelClick = { onCancelClick(deviceId) },
+                                onAcceptClick = { onAcceptClick(deviceId, item.auth.deviceName) },
+                                onRejectClick = { onRejectClick(deviceId, item.auth.deviceName) },
+                                onBlockClick = { onBlockClick(deviceId, item.auth.deviceName) }
+                            )
+                        }
+                    }
+
+                    // ── 可用设备分段 ──
+                    if (availableDevices.isNotEmpty()) {
+                        item(key = "header_available") {
+                            SectionHeader(stringResource(R.string.section_available))
+                        }
+                        items(availableDevices, key = { "avail_${it.deviceId}" }) { node ->
+                            val deviceId = node.deviceId
+                            val isPending = pendingRequests.containsKey(deviceId)
+                            val isWaiting = sentRequests.contains(deviceId)
+
+                            AvailableDeviceCard(
+                                node = node,
+                                isPending = isPending,
+                                isWaiting = isWaiting,
+                                onPairClick = { onPairClick(node) },
+                                onCancelClick = { onCancelClick(deviceId) },
+                                onAcceptClick = { onAcceptClick(deviceId, node.name) },
+                                onRejectClick = { onRejectClick(deviceId, node.name) },
+                                onBlockClick = { onBlockClick(deviceId, node.name) }
+                            )
+                        }
+                    }
+
+                    // ── 黑名单分段 ──
+                    if (blockedDevices.isNotEmpty()) {
+                        item(key = "header_blocked") {
+                            SectionHeader(stringResource(R.string.section_blocked))
+                        }
+                        items(blockedDevices, key = { "blocked_${it.deviceId}" }) { device ->
+                            BlockedDeviceCard(
+                                device = device,
+                                onUnblockClick = { onUnblockClick(device.deviceId) }
+                            )
+                        }
+                    }
                 }
             }
+        }
 
-            // ── 可用设备分段 ──
-            if (availableDevices.isNotEmpty()) {
-                item(key = "header_available") {
-                    SectionHeader(stringResource(R.string.section_available))
-                }
-                items(availableDevices, key = { "avail_${it.deviceId}" }) { node ->
-                    val deviceId = node.deviceId
-                    val isPending = pendingRequests.containsKey(deviceId)
-                    val isWaiting = sentRequests.contains(deviceId)
-
-                    AvailableDeviceCard(
-                        node = node,
-                        isPending = isPending,
-                        isWaiting = isWaiting,
-                        onPairClick = { onPairClick(node) },
-                        onCancelClick = { onCancelClick(deviceId) },
-                        onAcceptClick = { onAcceptClick(deviceId, node.name) },
-                        onRejectClick = { onRejectClick(deviceId, node.name) },
-                        onBlockClick = { onBlockClick(deviceId, node.name) }
-                    )
-                }
-            }
-
-            // ── 黑名单分段 ──
-            if (blockedDevices.isNotEmpty()) {
-                item(key = "header_blocked") {
-                    SectionHeader(stringResource(R.string.section_blocked))
-                }
-                items(blockedDevices, key = { "blocked_${it.deviceId}" }) { device ->
-                    BlockedDeviceCard(
-                        device = device,
-                        onUnblockClick = { onUnblockClick(device.deviceId) }
-                    )
-                }
+        // 刷新指示器及提示文本
+        Box(modifier = Modifier.align(Alignment.TopCenter)) {
+            val density = LocalDensity.current
+            PullToRefreshContainer(
+                state = pullRefreshState,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+            if (pullRefreshState.verticalOffset > 0f) {
+                Text(
+                    text = stringResource(R.string.pull_to_refresh_broadcast_hint),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer {
+                            // 处于刷新圈圈上方紧挨着并预留自身高度的安全距离
+                            translationY = pullRefreshState.verticalOffset - with(density) { 72.dp.toPx() }
+                            alpha = (pullRefreshState.verticalOffset / 100f).coerceIn(0f, 1f)
+                        }
+                )
             }
         }
     }
@@ -734,7 +798,9 @@ fun DeviceManagerScreenPreview() {
             onRejectClick = { _, _ -> },
             onBlockClick = { _, _ -> },
             onUnpairClick = {},
-            onUnblockClick = {}
+            onUnblockClick = {},
+            isRefreshing = false,
+            onRefresh = {}
         )
     }
 }

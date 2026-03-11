@@ -11,11 +11,16 @@ import com.freeme.textsync.repository.SyncRepository
 import com.freeme.textsync.ui.event.UiEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 /**
@@ -35,6 +40,8 @@ constructor(
     private val nsdDiscoveryManager: NsdDiscoveryManager,
     private val connectionRepository: ConnectionRepository
 ) : ViewModel() {
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     /** 一次性 UI 事件（Snackbar 提示等） */
     val uiEvents: SharedFlow<UiEvent> = connectionRepository.uiEvents
@@ -103,6 +110,20 @@ constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+    /**
+     * 更新刷新状态（真正的网络操作已交由 onBroadcastOnline 处理）
+     * 界面刷新开启，关闭由外部监听异步事件调用 finishRefreshing
+     */
+    fun refresh() {
+        _isRefreshing.value = true
+    }
+
+    /**
+     * 更新刷新状态为完毕
+     */
+    fun finishRefreshing() {
+        _isRefreshing.value = false
+    }
 
     /** 发起配对请求 */
     fun requestPairing(node: DiscoveredNode) {
