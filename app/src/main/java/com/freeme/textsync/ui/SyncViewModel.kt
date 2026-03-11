@@ -16,11 +16,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -40,6 +42,9 @@ constructor(
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    // 确保重启网络服务是一个原子操作，防止因疯狂点击引起的空指针或端口占用竞态问题
+    private val restartMutex = Mutex()
 
     // 暴露核心状态流至 Compose UI
     val activeItems: StateFlow<List<SyncItem>> =
@@ -103,15 +108,17 @@ constructor(
         }
     }
 
-    /** 重启同步服务（异步执行，避免阻塞主线程）。 */
+    /** 重启同步服务（异步执行，互斥锁保护，避免并发时停旧/起新的冲撞）。 */
     private suspend fun restartSyncServices() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        // 先停旧的
-        ktorSyncServer.stopServer()
-        nsdDiscoveryManager.stopDiscovery()
+        restartMutex.withLock {
+            // 先停旧的
+            ktorSyncServer.stopServer()
+            nsdDiscoveryManager.stopDiscovery()
 
-        // 再起新的
-        ktorSyncServer.startServer()
-        nsdDiscoveryManager.startDiscovery()
+            // 再起新的
+            ktorSyncServer.startServer()
+            nsdDiscoveryManager.startDiscovery()
+        }
     }
 
     // ========== UI 操作入口 ==========
