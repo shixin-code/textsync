@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.freeme.textsync.data.local.entity.SyncItem
 import kotlinx.coroutines.flow.Flow
 
@@ -15,6 +16,8 @@ interface SyncDao {
     @Query("SELECT * FROM sync_items WHERE id = :id") suspend fun getItemById(id: String): SyncItem?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertOrUpdate(item: SyncItem)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertOrUpdateMany(items: List<SyncItem>)
 
     @Query("UPDATE sync_items SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: String, updatedAt: Long = System.currentTimeMillis())

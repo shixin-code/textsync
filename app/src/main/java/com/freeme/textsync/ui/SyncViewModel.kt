@@ -163,9 +163,9 @@ constructor(
             _isRefreshing.value = true
             val items = activeItems.value
             val now = System.currentTimeMillis()
-            items.forEach { item ->
-                syncRepository.saveOrUpdateItemLocal(item.copy(updatedAt = now))
-            }
+
+            val itemsToUpdate = items.map { it.copy(updatedAt = now) }
+            syncRepository.saveOrUpdateItemsLocal(itemsToUpdate)
             // 由于本地更新数据库操作过快，若不挂起，Compose 无法捕捉到 isRefreshing = true
             // 的过程，从而错过 LaunchedEffect 触发关闭圈圈动画的时机。加入视觉过渡。
             delay(400)

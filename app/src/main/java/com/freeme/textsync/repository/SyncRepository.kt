@@ -96,6 +96,22 @@ constructor(private val syncDao: SyncDao, private val deviceAuthDao: DeviceAuthD
         }
     }
 
+    // 从本地 UI 批量更新数据（用于手动全部同步）
+    suspend fun saveOrUpdateItemsLocal(items: List<SyncItem>) {
+        val itemsToUpdate = mutableListOf<SyncItem>()
+        for (item in items) {
+            val oldItem = syncDao.getItemById(item.id)
+            if (oldItem == null || item.updatedAt > oldItem.updatedAt) {
+                itemsToUpdate.add(item)
+            }
+        }
+        if (itemsToUpdate.isNotEmpty()) {
+            syncDao.insertOrUpdateMany(itemsToUpdate)
+            // 分别推送事件
+            itemsToUpdate.forEach { _localChanges.tryEmit(it) }
+        }
+    }
+
     // 从网络层接收更新
     suspend fun saveOrUpdateItemFromNetwork(item: SyncItem) {
         val oldItem = syncDao.getItemById(item.id)
