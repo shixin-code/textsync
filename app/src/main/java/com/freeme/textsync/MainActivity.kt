@@ -27,6 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import com.freeme.textsync.ui.DeviceManagerScreen
 import com.freeme.textsync.ui.DeviceManagerViewModel
 import com.freeme.textsync.ui.MobileSyncScreen
@@ -90,19 +93,25 @@ fun MainContent(isTv: Boolean, viewModel: SyncViewModel, deviceManagerViewModel:
     val isCurrentChinese = currentLocale?.language == "zh"
     val currentLangName = if (isCurrentChinese) stringResource(R.string.lang_chinese) else stringResource(R.string.lang_english)
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     // 监听服务注册成功事件以异步弹出完成提示
-    LaunchedEffect(Unit) {
-        viewModel.serviceRegisteredEvent.collect {
-            deviceManagerViewModel.finishRefreshing()
-            Toast.makeText(context, R.string.toast_broadcast_done, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(viewModel.serviceRegisteredEvent, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.serviceRegisteredEvent.collect {
+                deviceManagerViewModel.finishRefreshing()
+                Toast.makeText(context, R.string.toast_broadcast_done, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     // 监听同步完成事件以异步弹出提示
-    LaunchedEffect(Unit) {
-        viewModel.syncCompletedEvent.collect {
-            viewModel.finishRefreshing()
-            Toast.makeText(context, R.string.toast_sync_all_done, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(viewModel.syncCompletedEvent, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.syncCompletedEvent.collect {
+                viewModel.finishRefreshing()
+                Toast.makeText(context, R.string.toast_sync_all_done, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
